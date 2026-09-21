@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marble Downs — Admin</title>
+<style>
+  :root {
+    --bg: #14161a; --panel: #1e2126; --line: #333941; --text: #e8eaed; --muted: #9aa3ad;
+    --ok: #3ecf8e; --warn: #f5b942; --bad: #ef5a5a; --info: #5aa9ef;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, Segoe UI, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); max-width: 1100px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .wide { grid-column: 1 / -1; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; border: 1px solid var(--line); }
+  .b-racing { color: var(--info); border-color: var(--info); }
+  .b-review { color: var(--warn); border-color: var(--warn); }
+  .b-finished { color: var(--ok); border-color: var(--ok); }
+  .b-void { color: var(--bad); border-color: var(--bad); }
+  .b-idle { color: var(--muted); }
+  .banner { border: 1px solid var(--warn); background: rgba(245,185,66,.1); color: var(--warn); padding: 10px 12px; border-radius: 8px; margin: 10px 0; }
+  .banner b { display: block; margin-bottom: 2px; }
+  .note { color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  th { color: var(--muted); font-weight: 500; }
+  select, input[type=text] { background: #14161a; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font: inherit; }
+  input[type=text] { width: 100%; }
+  button { background: var(--info); color: #08111a; border: 0; border-radius: 6px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.danger { background: var(--bad); color: #1a0808; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .msg { margin-top: 8px; min-height: 1.3em; font-size: 14px; }
+  .msg.ok { color: var(--ok); } .msg.err { color: var(--bad); }
+  .warn-list { margin: 0; padding-left: 18px; color: var(--warn); }
+  .ok-text { color: var(--ok); }
+  .err-text { color: var(--bad); }
+  .dim { color: var(--muted); }
+  a { color: var(--info); }
+</style>
+</head>
+<body>
+  <h1>Marble Downs — Admin</h1>
+  <div class="sub">Operator page. <span id="updated" class="dim">connecting…</span> · <a href="/">Betting page</a></div>
+
+  <div class="grid">
+    <section class="panel wide" id="racePanel">
+      <h2>Active race</h2>
+      <div id="raceSummary" class="dim">Loading…</div>
+      <div id="reviewBanner"></div>
+      <table id="lanesTable" hidden>
+        <thead><tr><th>Lane</th><th>Marble</th><th>Place</th><th>Time</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="panel" id="manualPanel">
+      <h2>Manual result</h2>
+      <div id="manualBody" class="dim">No race.</div>
+    </section>
+
+    <section class="panel" id="voidPanel">
+      <h2>Void race</h2>
+      <div id="voidBody" class="dim">No race.</div>
+    </section>
+
+    <section class="panel wide" id="calPanel">
+      <h2>Calibration</h2>
+      <div id="calBody" class="dim">Loading…</div>
+    </section>
+  </div>
+
+<script>
+(function () {
+  var API = window.location.origin;
+  var POLL_MS = 2000;
+  var state = { raceId: null, formKey: null, race: null, current: null, classifier: null };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;   // textContent everywhere: reasons/names are never parsed as HTML
+    return e;
+  }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function api(method, path, body) {
+    var opts = { method: method, headers: {} };
+    if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    return fetch(API + path, opts).then(function (r) {
+      return r.text().then(function (t) {
+        var data = null;
+        try { data = t ? JSON.parse(t) : null; } catch (e) { /* not JSON */ }
+        if (!r.ok) throw new Error((data && (data.error || data.message)) || ('HTTP ' + r.status));
+        return data;
+      });
+    });
+  }
+
+  function setMsg(node, text, kind) { node.textContent = text || ''; node.className = 'msg ' + (kind || ''); }
+
+  // ---------- rendering ----------
+  var STATUS_LABEL = { idle: 'Idle', racing: 'Racing', review: 'UNDER REVIEW', finished: 'Finished', void: 'Voided' };
+
+  function renderSummary() {
+    var cur = state.current, race = state.race;
+    var box = $('raceSummary'); clear(box);
+    var banner = $('reviewBanner'); clear(banner);
+    var table = $('lanesTable');
+    if (!cur || !cur.raceId) { box.className = 'dim'; box.textContent = 'No race yet. Create one from the betting page.'; table.hidden = true; return; }
+    box.className = '';
+    var row = el('div', 'row');
+    row.appendChild(el('span', 'badge b-' + cur.status, STATUS_LABEL[cur.status] || cur.status));
+    if (cur.raceNumber != null) row.appendChild(el('span', '', 'Race #' + cur.raceNumber));
+    if (race) row.appendChild(el('span', 'dim', 'database status: ' + race.status));
+    if (cur.status === 'racing') row.appendChild(el('span', 'dim', 'elapsed ' + cur.elapsed.toFixed(1) + ' s'));
+    box.appendChild(row);
+    box.appendChild(el('div', 'note', 'Race ID: ' + cur.raceId));
+
+    if (cur.status === 'review') {
+      var b = el('div', 'banner');
+      b.appendChild(el('b', '', 'Held for review — nothing has been paid out'));
+      b.appendChild(el('span', '', (race && race.reviewReason) ? race.reviewReason : 'The sensors could not settle this race.'));
+      var hint = el('div', 'note', 'Check the video, then enter the finish order below. If nobody acts, the race is voided and refunded automatically after 15 minutes.');
+      b.appendChild(hint);
+      banner.appendChild(b);
+    }
+    if (race && race.status === 'VOIDED' && race.voidReason) {
+      banner.appendChild(el('div', 'note', 'Void reason: ' + race.voidReason));
+    }
+
+    var tbody = table.querySelector('tbody'); clear(tbody);
+    var lanes = race ? race.marbles.slice().sort(function (a, b) { return a.lane - b.lane; }) : [];
+    var order = (race && race.finishingOrder) || [];
+    lanes.forEach(function (m) {
+      var tr = el('tr');
+      tr.appendChild(el('td', '', String(m.lane)));
+      tr.appendChild(el('td', '', m.name));
+      var idx = order.indexOf(m.lane);
+      var ov = cur.marbles.filter(function (x) { return x.name === m.name; })[0];
+      tr.appendChild(el('td', '', idx >= 0 ? String(idx + 1) : '—'));
+      tr.appendChild(el('td', 'dim', ov && ov.time != null ? ov.time.toFixed(2) + ' s' : '—'));
+      tbody.appendChild(tr);
+    });
+    table.hidden = lanes.length === 0;
+  }
+
+  function buildManualForm() {
+    var body = $('manualBody'); clear(body);
+    var race = state.race;
+    if (!race) { body.className = 'dim'; body.textContent = 'No race.'; return; }
+    if (race.status !== 'STARTED') {
+      body.className = 'dim';
+      body.textContent = 'A manual result can only be entered while the race is STARTED (currently ' + race.status + ').';
+      return;
+    }
+    body.className = '';
+    body.appendChild(el('div', 'note', 'Pick which marble finished in each place, from the video.'));
+    var lanes = race.marbles.slice().sort(function (a, b) { return a.lane - b.lane; });
+    var selects = [];
+    lanes.forEach(function (_, i) {
+      var r = el('div', 'row');
+      r.appendChild(el('span', '', (i + 1) + (['st', 'nd', 'rd'][i] || 'th') + ' place'));
+      var s = el('select');
+      var blank = el('option', '', '— choose —'); blank.value = ''; s.appendChild(blank);
+      lanes.forEach(function (m) { var o = el('option', '', 'Lane ' + m.lane + ' — ' + m.name); o.value = String(m.lane); s.appendChild(o); });
+      r.appendChild(s); body.appendChild(r); selects.push(s);
+    });
+    var btn = el('button', '', 'Submit result and settle bets');
+    var msg = el('div', 'msg');
+    btn.addEventListener('click', function () {
+      var order = selects.map(function (s) { return Number(s.value); });
+      if (order.some(function (n) { return !n; })) return setMsg(msg, 'Choose a marble for every place.', 'err');
+      if (new Set(order).size !== order.length) return setMsg(msg, 'Each marble can only be used once.', 'err');
+      var names = order.map(function (l, i) {
+        var m = lanes.filter(function (x) { return x.lane === l; })[0];
+        return (i + 1) + '. ' + m.name;
+      }).join('\n');
+      if (!window.confirm('Settle this race with this finish order? This pays out bets and cannot be undone.\n\n' + names)) return;
+      btn.disabled = true; setMsg(msg, 'Submitting…');
+      api('POST', '/races/' + race.id + '/manual-result', { order: order })
+        .then(function () { setMsg(msg, 'Result saved. Bets settled.', 'ok'); refresh(true); })
+        .catch(function (e) { btn.disabled = false; setMsg(msg, e.message, 'err'); });
+    });
+    body.appendChild(btn); body.appendChild(msg);
+  }
+
+  function buildVoidForm() {
+    var body = $('voidBody'); clear(body);
+    var race = state.race;
+    if (!race) { body.className = 'dim'; body.textContent = 'No race.'; return; }
+    if (race.status === 'SETTLED' || race.status === 'VOIDED') {
+      body.className = 'dim';
+      body.textContent = 'This race is already ' + race.status.toLowerCase() + ' and cannot be voided.';
+      return;
+    }
+    body.className = '';
+    body.appendChild(el('div', 'note', 'Cancels the race and refunds every bet in full. If the race had started, the marble gate is opened.'));
+    var input = el('input'); input.type = 'text'; input.maxLength = 200; input.placeholder = 'Reason (required), e.g. marble stuck in chute';
+    var row = el('div', 'row'); row.appendChild(input); body.appendChild(row);
+    var btn = el('button', 'danger', 'Void race and refund bets');
+    var msg = el('div', 'msg');
+    btn.addEventListener('click', function () {
+      var reason = input.value.trim();
+      if (!reason) return setMsg(msg, 'Enter a reason first.', 'err');
+      if (!window.confirm('Void this race and refund all bets?\n\nReason: ' + reason)) return;
+      btn.disabled = true; setMsg(msg, 'Voiding…');
+      api('POST', '/races/' + race.id + '/void', { reason: reason })
+        .then(function (r) { setMsg(msg, 'Voided. Refunded ' + (r.refunded || 0) + ' across ' + (r.bets || 0) + ' bet(s).', 'ok'); refresh(true); })
+        .catch(function (e) { btn.disabled = false; setMsg(msg, e.message, 'err'); });
+    });
+    body.appendChild(btn); body.appendChild(msg);
+  }
+
+  function renderCalibration() {
+    var body = $('calBody'); clear(body);
+    var c = state.classifier;
+    if (!c) { body.className = 'err-text'; body.textContent = 'Could not load /classifier/status.'; return; }
+    body.className = '';
+    var calibrated = {}; c.marbles.forEach(function (m) { calibrated[m.name] = m.samples; });
+    var aliases = c.aliases || {};
+    function resolve(n) { return aliases[n] || n; }
+
+    var warnings = [];
+    if (state.race) {
+      state.race.marbles.forEach(function (m) {
+        if (!(resolve(m.name) in calibrated)) warnings.push(m.name + ' (lane ' + m.lane + ') has no color calibration — this race will be held for review at the finish.');
+      });
+    }
+    if (c.marbles.length === 0) warnings.push('No marbles are calibrated at all — every race will be held for review.');
+
+    if (warnings.length) {
+      var ul = el('ul', 'warn-list');
+      warnings.forEach(function (w) { ul.appendChild(el('li', '', w)); });
+      body.appendChild(ul);
+    } else if (state.race) {
+      body.appendChild(el('div', 'ok-text', 'Every marble in the current race is calibrated.'));
+    } else {
+      body.appendChild(el('div', 'dim', 'No current race to check.'));
+    }
+
+    var s = c.settings || {};
+    body.appendChild(el('div', 'note', 'Calibrated at gain ' + s.gain + 'x / ' + s.atimeMs + ' ms' + (c.trainedAt ? ', trained ' + new Date(c.trainedAt).toLocaleString() : '') + '. Firmware must use the same settings or races are held for review.'));
+
+    var t = el('table'); var head = el('tr');
+    ['Marble', 'Calibration samples'].forEach(function (h) { head.appendChild(el('th', '', h)); });
+    t.appendChild(head);
+    c.marbles.slice().sort(function (a, b) { return a.name < b.name ? -1 : 1; }).forEach(function (m) {
+      var tr = el('tr'); tr.appendChild(el('td', '', m.name)); tr.appendChild(el('td', m.samples < 50 ? 'err-text' : '', String(m.samples) + (m.samples < 50 ? ' (few)' : '')));
+      t.appendChild(tr);
+    });
+    body.appendChild(t);
+  }
+
+  // ---------- data loop ----------
+  function refresh(forceForms) {
+    return Promise.all([
+      api('GET', '/api/race/current'),
+      api('GET', '/classifier/status').catch(function () { return null; })
+    ]).then(function (res) {
+      state.current = res[0];
+      state.classifier = res[1];
+      var id = state.current && state.current.raceId;
+      return id ? api('GET', '/races/' + id).catch(function () { return null; }) : null;
+    }).then(function (race) {
+      state.race = race;
+      $('updated').textContent = 'updated ' + new Date().toLocaleTimeString();
+      $('updated').className = 'dim';
+      renderSummary();
+      renderCalibration();
+      // rebuild forms only when the race or its status changes, so typing isn't wiped by polling
+      var key = race ? race.id + ':' + race.status : 'none';
+      if (forceForms || key !== state.formKey) { state.formKey = key; buildManualForm(); buildVoidForm(); }
+    }).catch(function (e) {
+      $('updated').textContent = 'connection problem: ' + e.message;
+      $('updated').className = 'err-text';
+    });
+  }
+
+  refresh(true);
+  setInterval(refresh, POLL_MS);
+})();
+</script>
+</body>
+</html>

@@ -105,6 +105,42 @@ CREATE TABLE IF NOT EXISTS hardware_commands (
   completed_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS idx_hardware_pending ON hardware_commands(status) WHERE status = 'PENDING';
+
+-- ===== Phase 1 additions (safe to re-run) =====
+ALTER TABLE races ADD COLUMN IF NOT EXISTS race_number BIGSERIAL;
+ALTER TABLE races ADD COLUMN IF NOT EXISTS void_reason TEXT;
+ALTER TABLE races ADD COLUMN IF NOT EXISTS result_source TEXT;   -- 'SENSOR' | 'MANUAL'
+ALTER TABLE color_fingerprints ADD COLUMN IF NOT EXISTS c INTEGER NOT NULL DEFAULT 0;
+
+-- Survives restarts (was an in-memory variable)
+CREATE TABLE IF NOT EXISTS app_state (
+  key TEXT PRIMARY KEY,
+  value TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ===== Phase 2: finish passes (one row per marble crossing; raw readings kept for audit) =====
+CREATE TABLE IF NOT EXISTS finish_passes (
+  id BIGSERIAL PRIMARY KEY,
+  race_id UUID NOT NULL REFERENCES races(id) ON DELETE CASCADE,
+  timestamp_ms BIGINT NOT NULL,          -- device clock at the moment the marble arrived
+  readings JSONB NOT NULL,               -- [{sensor,r,g,b,c,saturated,gain,atimeMs}]
+  provisional_lane INT,                  -- best single-pass guess (live display only)
+  final_lane INT,                        -- set when the whole race is resolved
+  received_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_finish_passes_race ON finish_passes(race_id);
+ALTER TABLE finish_passes ADD COLUMN IF NOT EXISTS device_pass_id TEXT;   -- firmware retry dedupe
+CREATE UNIQUE INDEX IF NOT EXISTS uq_finish_pass_device ON finish_passes(race_id, device_pass_id) WHERE device_pass_id IS NOT NULL;
+ALTER TABLE races ADD COLUMN IF NOT EXISTS review_reason TEXT;
+ALTER TABLE races ADD COLUMN IF NOT EXISTS resolution JSONB;   -- classifier margin / distance, for audit
+
+-- A ledger row per bet per kind, at most once: makes double-payout impossible at the DB level
+DO $$ BEGIN
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_ledger_bet_kind ON ledger(bet_id, kind) WHERE bet_id IS NOT NULL;
+EXCEPTION WHEN unique_violation THEN
+  RAISE WARNING 'Existing duplicate ledger rows found (past double payouts). Unique guard NOT installed. Run: SELECT bet_id, kind, COUNT(*) FROM ledger GROUP BY 1,2 HAVING COUNT(*) > 1;';
+END $$;
 `;
 
 export async function migrate() {

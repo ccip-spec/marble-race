@@ -1,35 +1,21 @@
-
-import Fastify from 'fastify';
-import websocket from '@fastify/websocket';
-import * as fs from 'fs';
-import * as path from 'path';
 import { config } from './config';
-import { registerRoutes } from './api/routes';
-import { registerHistoryRoutes } from './api/history';
+import { buildApp } from './app';
+import { raceService } from './race/service';
+import { startBeacon } from './net/beacon';
 
 async function main() {
-  const app = Fastify({ logger: true });
-  await app.register(websocket);
-  await registerRoutes(app);
-  await registerHistoryRoutes(app);
+  const app = await buildApp();
 
-  app.get('/', async (req, reply) => {
-    const uiPath = path.resolve(process.cwd(), 'public', 'marble-race-ui.html');
-    if (!fs.existsSync(uiPath)) {
-      return reply.code(404).send({
-        error: 'UI file not found. Place marble-race-ui.html in the "public" folder.',
-        expected: uiPath,
-      });
-    }
-    let html = fs.readFileSync(uiPath, 'utf-8');
-    html = html.replace(
-      /const API_BASE = .*?;/,
-      `const API_BASE = window.location.origin;`,
-    );
-    reply.type('text/html').send(html);
-  });
+  // Void any race stuck in STARTED past RACE_TIMEOUT_MS (refunds bets).
+  // Lives in the DB, so it also catches races orphaned by a restart.
+  setInterval(() => {
+    raceService.sweepTimeouts()
+      .then(ids => ids.forEach(id => app.log.warn({ raceId: id }, 'Race auto-voided: timeout')))
+      .catch(err => app.log.error(err, 'Timeout sweep failed'));
+  }, 5000);
 
   await app.listen({ port: config.port, host: '0.0.0.0' });
+  startBeacon(config.port, m => app.log.info(m));
 }
 
 main().catch(err => { console.error(err); process.exit(1); });

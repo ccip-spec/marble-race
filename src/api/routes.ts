@@ -34,6 +34,14 @@ function buildGrid(race: Awaited<ReturnType<typeof raceService.getRace>>) {
   return grid;
 }
 
+async function calibrationWarnings(names: string[]): Promise<string[]> {
+  const { getColorModel } = await import('../sensors/model');
+  const { isCalibrated } = await import('../sensors/classifier');
+  const model = getColorModel();
+  return names.filter(n => !isCalibrated(model, n))
+    .map(n => `${n} has no color calibration — races with it will be held for review at the finish`);
+}
+
 export async function registerRoutes(app: FastifyInstance) {
   app.addHook('onRequest', async (_req, reply) => {
     reply.header('Access-Control-Allow-Origin', '*');
@@ -63,7 +71,9 @@ export async function registerRoutes(app: FastifyInstance) {
     }).parse(req.body);
     const equal = 1 / config.numLanes;
     const marbles = body.marbles.map(m => ({ ...m, baseProbability: m.baseProbability ?? equal }));
-    return raceService.createRace(marbles);
+    const race = await raceService.createRace(marbles);
+    await raceService.setActiveRaceId(race.id);
+    return { ...race, calibrationWarnings: await calibrationWarnings(race.marbles.map(m => m.name)) };
   });
 
   app.get('/races/:id', async (req, reply) => {
@@ -109,82 +119,96 @@ export async function registerRoutes(app: FastifyInstance) {
       lane: z.number().int().min(1).max(config.numLanes),
       timestampMs: z.number().int().optional(),
     }).parse(req.body);
-    const race = await raceService.onSensorEvent({
-      raceId: body.raceId, sensor: body.sensor, lane: body.lane,
-      timestampMs: body.timestampMs ?? Date.now(),
-    });
+    const ts = body.timestampMs ?? Date.now();
+    const { race } = body.sensor === 'START'
+      ? await raceService.recordStart(body.raceId, body.lane, ts)
+      : await raceService.recordFinish(body.raceId, body.lane, ts);
     wsHub.broadcastRaceUpdate(race);
     return race;
   });
 
   // Loading-chute sensor: a marble was just dropped into the next lane.
   // Reads the color, matches to a known marble, assigns it to the next lane.
-  app.post('/sensors/load-color', async (req, reply) => {
+  app.post('/sensors/load-color', async (_req, reply) => {
+    // Disabled: it used the old fingerprint matcher (52% accurate on current calibration data).
+    // Lanes are assigned manually via /races/with-lanes. Re-enable on the new classifier if an
+    // automatic loading chute is built.
+    return reply.code(410).send({ error: 'Automatic loading is disabled. Assign lanes with /races/with-lanes.' });
+  });
+
+  // Create an empty race that will be filled by the loading sensor
+  app.post('/races/empty', async () => {
+    const race = await raceService.createEmptyRace();
+    await raceService.setActiveRaceId(race.id);
+    return race;
+  });
+
+  // ===== FINISH PASSES (v5 firmware) =====
+  // One marble crossed the finish. readings = one per sensor (e.g. bottom + side).
+  // Identity is resolved for the whole race once every marble has crossed.
+  const ReadingSchema = z.object({
+    sensor: z.string().max(20).optional(),
+    r: z.number().int().min(0), g: z.number().int().min(0), b: z.number().int().min(0), c: z.number().int().min(0),
+    saturated: z.boolean().optional(),
+    gain: z.number().optional(),
+    atimeMs: z.number().optional(),
+  });
+  const finishPassHandler = async (raceId: string, timestampMs: number, readings: z.infer<typeof ReadingSchema>[], passId?: string) => {
+    const result = await raceService.recordFinishPass(raceId, timestampMs, readings, passId);
+    wsHub.broadcastRaceUpdate(result.race);
+    // finish gate release is queued by settlement/void itself (exactly once per race)
+    return {
+      status: result.race.status,
+      heldForReview: result.heldForReview,
+      reviewReason: result.race.reviewReason ?? null,
+      voided: result.voided,
+      duplicate: !!result.duplicate,
+      finishingOrder: result.race.finishingOrder ?? [],
+    };
+  };
+
+  app.post('/sensors/finish-pass', async (req, reply) => {
     const body = z.object({
       raceId: z.string().uuid(),
-      r: z.number(), g: z.number(), b: z.number(), clear: z.number().optional(),
-      timestampMs: z.number().int().optional(),
+      timestampMs: z.number().int().min(0),
+      passId: z.string().max(64).optional(),
+      readings: z.array(ReadingSchema).min(1).max(4),
     }).parse(req.body);
-    const { loadFingerprintsGlobal, matchColor } = await import('../sensors/color');
-    const fps = await loadFingerprintsGlobal();
-    const match = matchColor({ r: body.r, g: body.g, b: body.b }, fps);
-    if (!match) {
-      return reply.code(422).send({ error: 'No confident color match', reading: { r: body.r, g: body.g, b: body.b } });
-    }
     try {
-      const { lane, raceArmed } = await raceService.assignMarbleToNextLane(body.raceId, match.marbleId);
-      const race = await raceService.getRace(body.raceId);
-      if (race) {
-        wsHub.broadcastRaceUpdate(race);
-        if (raceArmed) wsHub.broadcastOddsUpdate(body.raceId, buildGrid(race));
-      }
-      return { assigned: { lane, marble: match.marbleName, marbleId: match.marbleId }, raceArmed, race };
+      return await finishPassHandler(body.raceId, body.timestampMs, body.readings, body.passId);
     } catch (e: any) {
       return reply.code(400).send({ error: e.message });
     }
   });
 
-  // Create an empty race that will be filled by the loading sensor
-  app.post('/races/empty', async () => {
-    return raceService.createEmptyRace();
-  });
-
-  // Finish event with raw color reading - backend resolves which marble it was
+  // Legacy v4 firmware endpoint. v4 runs its sensor at 4x gain, which doesn't match the
+  // 1x calibration, so these reads are tagged 4x and any race using them is held for
+  // review instead of settling on a wrong identification. Upgrade the ESP32 to v5.
   app.post('/sensors/finish-color', async (req, reply) => {
     const body = z.object({
       raceId: z.string().uuid(),
-      finishLane: z.number().int().min(1).max(config.numLanes),
+      finishLane: z.number().int().optional(),
       r: z.number(), g: z.number(), b: z.number(), clear: z.number().optional(),
       timestampMs: z.number().int().optional(),
     }).parse(req.body);
-    const { loadFingerprints, matchColor } = await import('../sensors/color');
-    const fps = await loadFingerprints(body.raceId);
-    const match = matchColor({ r: body.r, g: body.g, b: body.b }, fps);
-    if (!match) {
-      return reply.code(422).send({ error: 'No confident color match', reading: { r: body.r, g: body.g, b: body.b } });
+    try {
+      return await finishPassHandler(body.raceId, body.timestampMs ?? Date.now(), [{
+        sensor: 'v4', r: Math.round(body.r), g: Math.round(body.g), b: Math.round(body.b),
+        c: Math.round(body.clear ?? body.r + body.g + body.b), gain: 4, atimeMs: 24,
+      }]);
+    } catch (e: any) {
+      return reply.code(400).send({ error: e.message });
     }
-    // Look up the marble's starting lane for this race
-    const { pool } = await import('../db/pool');
-    const res = await pool.query(
-      `SELECT lane FROM race_marbles WHERE race_id = $1 AND marble_id = $2`,
-      [body.raceId, match.marbleId],
-    );
-    if (res.rows.length === 0) return reply.code(404).send({ error: 'Marble not in this race' });
-    const startingLane = Number(res.rows[0].lane);
-    const ts = body.timestampMs ?? Date.now();
-    await raceService.onFinishByLane(body.raceId, startingLane, body.finishLane, ts);
-    const race = await raceService.onSensorEvent({
-      raceId: body.raceId, sensor: 'FINISH', lane: startingLane, timestampMs: ts,
-    });
-    wsHub.broadcastRaceUpdate(race);
-    // If all 8 finished, auto-queue release sequence
-    if (race.status === 'FINISHED') {
-      const { hardwareService } = await import('../sensors/hardware');
-      await hardwareService.enqueue(body.raceId, 'OPEN_DOOR');
-      await hardwareService.enqueue(body.raceId, 'RUN_ELEVATOR');
-      await hardwareService.enqueue(body.raceId, 'CLOSE_DOOR');
-    }
-    return { matched: match, startingLane, race };
+  });
+
+  // Which marbles the color model can identify, and at what sensor settings
+  app.get('/classifier/status', async () => {
+    const { getColorModel } = await import('../sensors/model');
+    const m = getColorModel();
+    return {
+      settings: m.settings, trainedAt: m.trainedAt, aliases: m.aliases,
+      marbles: Object.entries(m.marbles).map(([name, st]) => ({ name, samples: st.n })),
+    };
   });
 
   // Calibration: capture an RGB reading and bind it to a marble
@@ -222,11 +246,23 @@ export async function registerRoutes(app: FastifyInstance) {
   });
 
   // Manual override: drop the gate to start a race
-  app.post('/races/:id/start', async (req) => {
+  app.post('/races/:id/start', async (req, reply) => {
     const { id } = req.params as any;
-    const { hardwareService } = await import('../sensors/hardware');
-    await hardwareService.enqueue(id, 'DROP_GATE');
-    return { ok: true };
+    try {
+      // Betting closes BEFORE the gate command is queued
+      const started = await raceService.startRace(id);
+      if (!started) {
+        const race = await raceService.getRace(id);
+        return reply.code(400).send({ error: `Race not ready to start (status: ${race?.status})` });
+      }
+      const { hardwareService } = await import('../sensors/hardware');
+      await hardwareService.enqueue(id, 'DROP_GATE');
+      const race = await raceService.getRace(id);
+      if (race) wsHub.broadcastRaceUpdate(race);
+      return { ok: true, status: race?.status };
+    } catch (e: any) {
+      return reply.code(400).send({ error: e.message });
+    }
   });
 
   app.post('/races/:id/settle', async (req, reply) => {
@@ -241,9 +277,58 @@ export async function registerRoutes(app: FastifyInstance) {
     }
   });
 
+  // Force-finish (legacy button) now VOIDS the race and refunds every bet.
+  // Padding missing lanes into an invented order and paying on it was unsafe.
+  // If the result is clear on video, use /races/:id/manual-result instead.
+  app.post('/races/:id/force-finish', async (req, reply) => {
+    const { id } = req.params as any;
+    try {
+      const result = await betService.voidRace(id, 'Operator force-finish (sensor miss)');
+      const race = await raceService.getRace(id);
+      if (race) wsHub.broadcastRaceUpdate(race);
+      return { ...race, voidResult: result };
+    } catch (e: any) {
+      return reply.code(400).send({ error: e.message });
+    }
+  });
+
+  app.post('/races/:id/void', async (req, reply) => {
+    const { id } = req.params as any;
+    const body = z.object({ reason: z.string().min(1).default('Operator void') }).parse(req.body ?? {});
+    try {
+      const result = await betService.voidRace(id, body.reason);
+      const race = await raceService.getRace(id);
+      if (race) wsHub.broadcastRaceUpdate(race);
+      return { race, ...result };
+    } catch (e: any) {
+      return reply.code(400).send({ error: e.message });
+    }
+  });
+
+  // Steward's decision: full finish order entered by the operator from video
+  app.post('/races/:id/manual-result', async (req, reply) => {
+    const { id } = req.params as any;
+    const body = z.object({ order: z.array(z.number().int().min(1)) }).parse(req.body);
+    try {
+      const race = await raceService.manualResult(id, body.order);
+      wsHub.broadcastRaceUpdate(race);
+      return race;
+    } catch (e: any) {
+      return reply.code(400).send({ error: e.message });
+    }
+  });
+
+  // Stream overlay feed (OBS browser source polls this)
+  app.get('/api/race/current', async () => raceService.overlayView());
+
   app.post('/races/:id/marbles/:lane/probability', async (req, reply) => {
     const { id, lane } = req.params as any;
     const body = z.object({ baseProbability: z.number().min(0).max(1) }).parse(req.body);
+    const current = await raceService.getRace(id);
+    if (!current) return reply.code(404).send({ error: 'not found' });
+    if (!['LOADING', 'ARMED', 'IDLE'].includes(current.status)) {
+      return reply.code(400).send({ error: `Cannot change probabilities (status: ${current.status})` });
+    }
     const { pool } = await import('../db/pool');
     await pool.query(
       `UPDATE race_marbles SET base_probability = $1 WHERE race_id = $2 AND lane = $3`,
@@ -333,16 +418,14 @@ export async function registerRoutes(app: FastifyInstance) {
 
   // ===== ACTIVE RACE TRACKING (for ESP32 polling) =====
   // Backend stores the "currently active" race so ESP32 can poll without UI involvement
-  let activeRaceId: string | null = null;
-
   app.get('/hardware/active-race', async () => {
-    return { raceId: activeRaceId };
+    return { raceId: await raceService.getActiveRaceId() };
   });
 
-  app.post('/hardware/active-race', async (req, reply) => {
+  app.post('/hardware/active-race', async (req) => {
     const body = z.object({ raceId: z.string().uuid().nullable() }).parse(req.body);
-    activeRaceId = body.raceId;
-    return { raceId: activeRaceId };
+    await raceService.setActiveRaceId(body.raceId);
+    return { raceId: body.raceId };
   });
 
   // ===== CREATE RACE WITH EXPLICIT LANE ASSIGNMENTS =====
@@ -393,10 +476,10 @@ export async function registerRoutes(app: FastifyInstance) {
         );
       }
       await client.query('COMMIT');
-      activeRaceId = raceId;
+      await raceService.setActiveRaceId(raceId);
       const race = await raceService.getRace(raceId);
       if (race) wsHub.broadcastRaceUpdate(race);
-      return race;
+      return race && { ...race, calibrationWarnings: await calibrationWarnings(race.marbles.map(m => m.name)) };
     } catch (e) {
       await client.query('ROLLBACK');
       throw e;
@@ -406,17 +489,54 @@ export async function registerRoutes(app: FastifyInstance) {
   });
 
   // ===== USER STATS / LEADERBOARD =====
+  app.get('/admin/stats', async () => {
+    const { pool } = await import('../db/pool');
+    // House P&L is the inverse of total user P&L on settled bets:
+    // house earns when users lose (stakes kept), loses when users win (payout > stake).
+    // House P&L = -1 * sum of users' net_pnl on settled bets.
+    const res = await pool.query(
+      `SELECT
+         COALESCE(-SUM(l.amount) FILTER (
+           WHERE l.bet_id IS NULL OR b.status IN ('WON','LOST','VOIDED')
+         ), 0) AS house_pnl,
+         COUNT(DISTINCT l.user_id) FILTER (WHERE l.kind = 'STAKE') AS unique_users,
+         COUNT(*) FILTER (WHERE l.kind = 'STAKE') AS total_bets,
+         COUNT(*) FILTER (WHERE l.kind = 'STAKE' AND b.status = 'OPEN') AS open_bets,
+         COALESCE(-SUM(l.amount) FILTER (WHERE l.kind = 'STAKE'), 0) AS total_staked,
+         COALESCE(SUM(l.amount) FILTER (WHERE l.kind = 'PAYOUT'), 0) AS total_paid_out
+       FROM ledger l
+       LEFT JOIN bets b ON b.id = l.bet_id`
+    );
+    const row = res.rows[0];
+    return {
+      housePnl: Number(row.house_pnl),
+      uniqueUsers: Number(row.unique_users),
+      totalBets: Number(row.total_bets),
+      openBets: Number(row.open_bets),
+      totalStaked: Number(row.total_staked),
+      totalPaidOut: Number(row.total_paid_out),
+    };
+  });
+
   app.get('/users/:userId/stats', async (req) => {
     const { userId } = req.params as any;
     const { pool } = await import('../db/pool');
+    // P&L only includes SETTLED bets (WON or LOST). OPEN bets' stakes are excluded
+    // until the bet settles.
     const res = await pool.query(
       `SELECT
          COUNT(*) FILTER (WHERE kind = 'STAKE')   AS bets_placed,
          COUNT(*) FILTER (WHERE kind = 'PAYOUT')  AS bets_won,
-         COALESCE(SUM(amount), 0) AS net_pnl,
-         COALESCE(-SUM(amount) FILTER (WHERE kind = 'STAKE'), 0) AS total_staked,
-         COALESCE(SUM(amount) FILTER (WHERE kind = 'PAYOUT'), 0) AS total_won
-       FROM ledger WHERE user_id = $1`,
+         COALESCE(SUM(l.amount) FILTER (
+           WHERE l.bet_id IS NULL OR b.status IN ('WON','LOST','VOIDED')
+         ), 0) AS net_pnl,
+         COALESCE(-SUM(l.amount) FILTER (WHERE l.kind = 'STAKE'), 0) AS total_staked,
+         COALESCE(SUM(l.amount) FILTER (WHERE l.kind = 'PAYOUT'), 0) AS total_won,
+         COUNT(*) FILTER (WHERE l.kind = 'STAKE' AND b.status = 'OPEN') AS bets_open,
+         COALESCE(-SUM(l.amount) FILTER (WHERE l.kind = 'STAKE' AND b.status = 'OPEN'), 0) AS staked_open
+       FROM ledger l
+       LEFT JOIN bets b ON b.id = l.bet_id
+       WHERE l.user_id = $1`,
       [userId],
     );
     const row = res.rows[0];
@@ -424,9 +544,11 @@ export async function registerRoutes(app: FastifyInstance) {
       userId,
       betsPlaced: Number(row.bets_placed),
       betsWon: Number(row.bets_won),
+      betsOpen: Number(row.bets_open),
       netPnl: Number(row.net_pnl),
       totalStaked: Number(row.total_staked),
       totalWon: Number(row.total_won),
+      stakedOpen: Number(row.staked_open),
     };
   });
 
@@ -446,6 +568,72 @@ export async function registerRoutes(app: FastifyInstance) {
       betsPlaced: Number(r.bets_placed),
       betsWon: Number(r.bets_won),
       netPnl: Number(r.net_pnl),
+    }));
+  });
+
+  // ===== ADMIN: ALL BETS IN A RACE =====
+  app.get('/races/:id/all-bets', async (req, reply) => {
+    const { id } = req.params as any;
+    const { pool } = await import('../db/pool');
+    const race = await raceService.getRace(id);
+    if (!race) return reply.code(404).send({ error: 'not found' });
+    const bets = await pool.query(
+      `SELECT id, user_id, selection, stake, decimal_odds, potential_payout, status, placed_at, settled_at
+         FROM bets WHERE race_id = $1 ORDER BY placed_at DESC`, [id],
+    );
+    const events = await pool.query(
+      `SELECT sensor, lane, timestamp_ms, received_at
+         FROM sensor_events WHERE race_id = $1 ORDER BY timestamp_ms`, [id],
+    );
+    return {
+      race,
+      bets: bets.rows.map(b => ({
+        id: b.id,
+        userId: b.user_id,
+        selection: b.selection,
+        stake: Number(b.stake),
+        decimalOdds: Number(b.decimal_odds),
+        potentialPayout: Number(b.potential_payout),
+        status: b.status,
+        placedAt: new Date(b.placed_at).getTime(),
+        settledAt: b.settled_at ? new Date(b.settled_at).getTime() : null,
+      })),
+      events: events.rows,
+      totals: {
+        totalStake: bets.rows.reduce((s, b) => s + Number(b.stake), 0),
+        totalPayout: bets.rows.filter(b => b.status === 'WON').reduce((s, b) => s + Number(b.potential_payout), 0),
+        betCount: bets.rows.length,
+        userCount: new Set(bets.rows.map(b => b.user_id)).size,
+      },
+    };
+  });
+
+  // ===== USER: MY BET HISTORY =====
+  app.get('/users/:userId/bets', async (req) => {
+    const { userId } = req.params as any;
+    const { pool } = await import('../db/pool');
+    const res = await pool.query(
+      `SELECT b.id, b.race_id, b.selection, b.stake, b.decimal_odds,
+              b.potential_payout, b.status, b.placed_at, b.settled_at,
+              r.race_number, r.status AS race_status, r.finishing_order
+         FROM bets b JOIN races r ON r.id = b.race_id
+        WHERE b.user_id = $1
+        ORDER BY b.placed_at DESC LIMIT 100`,
+      [userId],
+    );
+    return res.rows.map(b => ({
+      id: b.id,
+      raceId: b.race_id,
+      raceNumber: b.race_number,
+      selection: b.selection,
+      stake: Number(b.stake),
+      decimalOdds: Number(b.decimal_odds),
+      potentialPayout: Number(b.potential_payout),
+      status: b.status,
+      placedAt: new Date(b.placed_at).getTime(),
+      settledAt: b.settled_at ? new Date(b.settled_at).getTime() : null,
+      raceStatus: b.race_status,
+      finishingOrder: b.finishing_order,
     }));
   });
 

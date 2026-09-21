@@ -6,27 +6,42 @@
 <title>MARBLE DOWNS · Betting Terminal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=JetBrains+Mono:wght@400;500;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=IM+Fell+English+SC&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600;8..60,700&family=Recursive:slnt,wght,CASL,MONO@-15..0,300..900,0..1,1&display=swap" rel="stylesheet">
 <style>
   :root {
-    --navy: #0a1220;
-    --navy-2: #0f1a2e;
-    --navy-3: #162442;
-    --phosphor: #3fe08c;
-    --phosphor-dim: #2aa265;
-    --amber: #ffb547;
-    --amber-hot: #ff8a2a;
-    --crimson: #ff3d5a;
-    --bone: #efe7d6;
-    --muted: #7a8ba8;
-    --grid-line: rgba(63, 224, 140, 0.12);
+    /* Old-track palette: deep forest + oxblood + brass + cream */
+    --navy:   #1a2820;   /* deep racing green (was navy) */
+    --navy-2: #1f3127;   /* slightly lighter green */
+    --navy-3: #2a4133;   /* lifted green for cards/cells */
+    --oxblood: #4a1f24;  /* accent oxblood */
+    --phosphor: #c9b56e;     /* brass instead of phosphor green (used for accents/numbers) */
+    --phosphor-dim: #8a7a4d;
+    --amber: #d4a04a;        /* warm aged-brass amber */
+    --amber-hot: #b87a2d;    /* darker brass for hot/contrast */
+    --crimson: #a83244;      /* aged crimson, less neon */
+    --bone: #e8dec6;         /* parchment cream */
+    --bone-dim: #c9bd9e;     /* dimmer parchment */
+    --muted: #7a8a7d;        /* sage-grey */
+    --grid-line: rgba(201, 181, 110, 0.20);   /* brass at low alpha */
+    --rule: rgba(232, 222, 198, 0.15);
+    --paper-noise: 
+      repeating-linear-gradient(0deg, transparent 0 2px, rgba(232, 222, 198, 0.004) 2px 3px),
+      repeating-linear-gradient(90deg, transparent 0 2px, rgba(232, 222, 198, 0.003) 2px 3px);
   }
   * { box-sizing: border-box; }
+  /* Recursive variable font: tune to "Casual + Mono" by default for numbers/code */
+  [class*="cell-odds"], [class*="bet-odds"],
+  .v, .balance, .stake-input input,
+  .ticker .order, .finish-cell {
+    font-variation-settings: "MONO" 1, "CASL" 0.5, "wght" 600, "slnt" 0;
+  }
   html, body {
     margin: 0; padding: 0;
     background: var(--navy);
     color: var(--bone);
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-family: 'Source Serif 4', 'Source Serif Pro', Georgia, serif;
+    font-size: 16px;
+    line-height: 1.5;
     min-height: 100vh;
     overflow-x: hidden;
   }
@@ -34,9 +49,8 @@
     content: "";
     position: fixed; inset: 0;
     background:
-      radial-gradient(ellipse at top left, rgba(63, 224, 140, 0.08), transparent 55%),
-      radial-gradient(ellipse at bottom right, rgba(255, 181, 71, 0.06), transparent 50%),
-      repeating-linear-gradient(0deg, transparent 0, transparent 2px, rgba(255,255,255,0.012) 2px, rgba(255,255,255,0.012) 3px);
+      radial-gradient(ellipse at top left, rgba(212, 160, 74, 0.025), transparent 55%),
+      radial-gradient(ellipse at bottom right, rgba(168, 50, 68, 0.02), transparent 50%);
     pointer-events: none;
     z-index: 0;
   }
@@ -60,28 +74,30 @@
     display: flex; flex-direction: column; gap: 2px;
   }
   .brand-name {
-    font-family: 'Playfair Display', serif;
-    font-weight: 900;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 700;
     font-style: italic;
-    font-size: 42px;
-    letter-spacing: -0.02em;
+    font-size: 46px;
+    letter-spacing: -0.015em;
     color: var(--bone);
     line-height: 1;
   }
   .brand-name em {
     color: var(--amber);
     font-style: italic;
+    font-weight: 600;
   }
   .brand-sub {
-    font-family: 'Bebas Neue', sans-serif;
-    letter-spacing: 0.35em;
-    font-size: 13px;
-    color: var(--muted);
-    margin-top: 6px;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
+    letter-spacing: 0.28em;
+    font-size: 12px;
+    color: var(--bone-dim);
+    margin-top: 8px;
+    text-transform: uppercase;
   }
   .status-panel {
     text-align: right;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
   }
   .status-panel .label {
     font-size: 10px;
@@ -135,7 +151,7 @@
     border-right: 1px solid var(--grid-line);
     padding: 14px 16px;
     color: var(--muted);
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.25em;
     font-size: 13px;
     cursor: pointer;
@@ -166,6 +182,48 @@
     padding: 18px 0;
     border-right: none;
   }
+  .last-results-card {
+    cursor: pointer;
+    background: var(--navy-3);
+    border: 1px solid var(--grid-line);
+    border-radius: 4px;
+    padding: 10px 12px;
+    transition: border-color 120ms;
+  }
+  .last-results-card:hover { border-color: var(--amber); }
+  .last-results-title {
+    font-family: 'IM Fell English SC', serif;
+    letter-spacing: 0.18em;
+    color: var(--amber);
+    font-size: 11px;
+    margin-bottom: 8px;
+    border-bottom: 1px dashed var(--grid-line);
+    padding-bottom: 6px;
+  }
+  .last-results-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    font-size: 12px;
+  }
+  .lr-place {
+    color: var(--bone-dim);
+    font-family: 'Recursive', monospace;
+    font-variation-settings: "MONO" 1, "wght" 600;
+    width: 14px;
+  }
+  .lr-circle {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1px solid rgba(0,0,0,0.4);
+    flex-shrink: 0;
+  }
+  .lr-name {
+    color: var(--bone);
+    font-size: 11px;
+  }
   .sidebar-toggle {
     position: absolute;
     top: 14px;
@@ -187,7 +245,7 @@
   .sidebar-toggle:hover { color: var(--phosphor); }
   .sidebar-toggle.collapsed { left: 0; }
   .sidebar-section h4 {
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     color: var(--muted);
     font-size: 11px;
     letter-spacing: 0.25em;
@@ -248,7 +306,7 @@
     box-shadow: 0 0 60px rgba(63, 224, 140, 0.08);
   }
   .login-brand {
-    font-family: 'Playfair Display', serif;
+    font-family: 'Cormorant Garamond', serif;
     font-size: 38px;
     font-weight: 700;
     color: var(--bone);
@@ -260,7 +318,7 @@
   }
   .login-sub {
     margin-top: 8px;
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.18em;
     color: var(--muted);
     font-size: 11px;
@@ -274,7 +332,7 @@
   .login-prompt {
     color: var(--bone);
     margin-bottom: 16px;
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.1em;
     font-size: 14px;
   }
@@ -283,7 +341,7 @@
     background: var(--navy-3);
     border: 1px solid var(--grid-line);
     color: var(--bone);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 16px;
     padding: 12px 14px;
     text-align: center;
@@ -301,7 +359,7 @@
     color: var(--navy-1);
     border: none;
     padding: 14px;
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.15em;
     font-size: 16px;
     font-weight: 700;
@@ -312,7 +370,7 @@
     margin-top: 20px;
     color: var(--muted);
     font-size: 11px;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
   }
 
   /* ===== USER PANEL ===== */
@@ -330,7 +388,7 @@
     margin-bottom: 6px;
   }
   .user-label {
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     color: var(--muted);
     font-size: 10px;
     letter-spacing: 0.15em;
@@ -338,7 +396,7 @@
   .user-name {
     flex: 1;
     color: var(--amber);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-weight: 600;
     font-size: 13px;
     text-transform: uppercase;
@@ -368,13 +426,13 @@
     flex: 1;
   }
   .user-stat .k {
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     color: var(--muted);
     font-size: 9px;
     letter-spacing: 0.15em;
   }
   .user-stat .v {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     color: var(--phosphor);
     font-size: 13px;
     font-weight: 600;
@@ -391,7 +449,7 @@
   .leaderboard-table th {
     text-align: left;
     padding: 10px 12px;
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     color: var(--muted);
     font-size: 11px;
     letter-spacing: 0.15em;
@@ -399,7 +457,7 @@
   }
   .leaderboard-table td {
     padding: 10px 12px;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 13px;
     color: var(--bone);
     border-bottom: 1px solid rgba(122, 139, 168, 0.1);
@@ -437,7 +495,7 @@
     border-radius: 3px;
   }
   .admin-lane-label {
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     color: var(--amber);
     font-size: 14px;
     letter-spacing: 0.1em;
@@ -449,7 +507,7 @@
     color: var(--bone);
     border: 1px solid var(--grid-line);
     padding: 6px 10px;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 13px;
   }
   .admin-actions {
@@ -464,7 +522,7 @@
     color: var(--bone);
     border: 1px solid var(--grid-line);
     cursor: pointer;
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.1em;
     font-size: 14px;
   }
@@ -474,12 +532,19 @@
     border-color: var(--amber);
     font-weight: 700;
   }
+  .admin-actions .btn-drop {
+    background: #d62828;
+    color: white;
+    border-color: #d62828;
+    font-weight: 700;
+  }
+  .admin-actions .btn-drop:hover { background: #ef4040; }
   .admin-actions .btn:hover { background: rgba(63, 224, 140, 0.1); }
   .admin-actions .btn-primary:hover { background: #ffb84d; }
   .admin-status {
     padding: 12px 16px;
     color: var(--phosphor);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 12px;
     min-height: 16px;
   }
@@ -495,13 +560,13 @@
     border: 1px solid var(--grid-line);
     border-radius: 3px;
     margin-bottom: 6px;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 12px;
     align-items: center;
   }
   .bet-row .bet-race {
     color: var(--amber);
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     font-size: 14px;
   }
   .bet-row .bet-desc { color: var(--bone); }
@@ -510,11 +575,11 @@
   .bet-row .bet-status {
     padding: 3px 8px;
     border-radius: 2px;
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.1em;
     font-size: 11px;
   }
-  .bet-row .bet-status.OPEN { background: rgba(122, 139, 168, 0.2); color: var(--muted); }
+  .bet-row .bet-status.OPEN { background: rgba(255, 165, 0, 0.2); color: #ffa500; }
   .bet-row .bet-status.WON { background: rgba(63, 224, 140, 0.2); color: var(--phosphor); }
   .bet-row .bet-status.LOST { background: rgba(255, 107, 107, 0.2); color: #ff6b6b; }
   .bet-row .bet-status.VOIDED { background: rgba(122, 139, 168, 0.2); color: var(--muted); }
@@ -523,7 +588,261 @@
     max-height: 400px;
     overflow-y: auto;
   }
+  .mybets-pnl {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 12px 16px;
+    background: var(--navy-3);
+    border: 1px solid var(--grid-line);
+    border-radius: 4px;
+    margin-bottom: 12px;
+  }
+  .mybets-pnl .stat {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 4px;
+  }
+  .mybets-pnl .stat .v {
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
+    font-weight: 700;
+    font-size: 18px;
+  }
+  .mybets-pnl .stat .k {
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+  }
+  .mybets-pnl .stat.pos .v { color: var(--phosphor); }
+  .mybets-pnl .stat.neg .v { color: #ff6b6b; }
+  .admin-totals {
+    padding: 12px 16px;
+    color: var(--muted);
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
+    font-size: 12px;
+  }
+  .admin-races {
+    padding: 0 8px;
+    max-height: 500px;
+    overflow-y: auto;
+  }
+  .race-row {
+    display: grid;
+    grid-template-columns: 60px 90px 1fr auto auto auto;
+    gap: 12px;
+    padding: 12px 14px;
+    background: var(--navy-3);
+    border: 1px solid var(--grid-line);
+    border-radius: 3px;
+    margin-bottom: 6px;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
+    font-size: 12px;
+    align-items: center;
+  }
+  .race-row .race-num {
+    color: var(--amber);
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
+    font-size: 16px;
+  }
+  .race-row .race-status {
+    padding: 3px 8px;
+    border-radius: 2px;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
+    letter-spacing: 0.1em;
+    font-size: 11px;
+    text-align: center;
+  }
+  .race-row .race-status.SETTLED { background: rgba(63, 224, 140, 0.2); color: var(--phosphor); }
+  .race-row .race-status.FINISHED { background: rgba(255, 165, 0, 0.2); color: #ffa500; }
+  .race-row .race-status.STARTED { background: rgba(122, 139, 168, 0.2); color: var(--muted); }
+  .race-row .race-status.ARMED { background: rgba(122, 139, 168, 0.2); color: var(--muted); }
+  .race-row .race-status.LOADING { background: rgba(122, 139, 168, 0.2); color: var(--muted); }
+  .race-row .race-order {
+    color: var(--bone);
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .race-row .race-stat { color: var(--muted); text-align: right; }
+  .race-row .race-stat .v { color: var(--phosphor); }
+  .race-row .race-stat.house-pos { color: var(--phosphor); }
+  .race-row .race-stat.house-pos .v { color: var(--phosphor); }
+  .race-row .race-stat.house-neg { color: #d97070; }
+  .race-row .race-stat.house-neg .v { color: #d97070; }
 
+  /* H2H picker */
+  /* Race detail modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 18, 12, 0.85);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    overflow-y: auto;
+  }
+  .modal-card {
+    background: linear-gradient(180deg, var(--navy-2), var(--navy));
+    border: 1px solid var(--amber);
+    border-radius: 6px;
+    width: 100%;
+    max-width: 800px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 28px 32px;
+    position: relative;
+    box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+  }
+  .modal-close {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    background: transparent;
+    border: 1px solid var(--grid-line);
+    color: var(--bone);
+    width: 32px;
+    height: 32px;
+    border-radius: 3px;
+    font-size: 18px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .modal-close:hover { border-color: var(--amber); color: var(--amber); }
+  .modal-card h2 {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 32px;
+    color: var(--amber);
+    margin: 0 0 8px;
+  }
+  .modal-card .modal-sub {
+    font-family: 'IM Fell English SC', serif;
+    letter-spacing: 0.25em;
+    color: var(--bone-dim);
+    font-size: 11px;
+    margin-bottom: 20px;
+    text-transform: uppercase;
+  }
+  .modal-section {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--grid-line);
+  }
+  .modal-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .modal-grid .modal-section {
+    margin-top: 16px;
+    padding-top: 12px;
+  }
+  @media (max-width: 600px) {
+    .modal-grid { grid-template-columns: 1fr; gap: 0; }
+  }
+  .modal-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin: 16px 0 4px;
+    padding: 14px 12px;
+    background: rgba(232, 222, 198, 0.03);
+    border: 1px solid var(--grid-line);
+    border-radius: 4px;
+  }
+  .modal-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .modal-stat .v {
+    font-family: 'Recursive', monospace;
+    font-variation-settings: "MONO" 1, "CASL" 0.5, "wght" 700;
+    font-size: 18px;
+    color: var(--bone);
+    line-height: 1.1;
+  }
+  .modal-stat .k {
+    font-family: 'IM Fell English SC', serif;
+    letter-spacing: 0.18em;
+    color: var(--bone-dim);
+    font-size: 9px;
+    margin-top: 4px;
+  }
+  .modal-stat.pos .v { color: var(--phosphor); }
+  .modal-stat.neg .v { color: #d97070; }
+  @media (max-width: 600px) {
+    .modal-stats { grid-template-columns: repeat(2, 1fr); }
+  }
+  .modal-section h3 {
+    font-family: 'IM Fell English SC', serif;
+    letter-spacing: 0.2em;
+    color: var(--bone);
+    font-size: 13px;
+    margin: 0 0 12px;
+    text-transform: uppercase;
+  }
+  .lane-row, .finish-row, .bet-detail-row {
+    display: grid;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px dashed var(--grid-line);
+    font-size: 14px;
+  }
+  .lane-row { grid-template-columns: 60px 1fr; }
+  .finish-row { grid-template-columns: 60px 80px 1fr; }
+  .bet-detail-row {
+    grid-template-columns: 80px 1fr 80px 100px 80px;
+    font-family: 'Recursive', monospace;
+    font-size: 12px;
+    align-items: center;
+  }
+  .bet-detail-row .bet-status { font-family: 'IM Fell English SC', serif; }
+  .lane-tag {
+    font-family: 'IM Fell English SC', serif;
+    color: var(--bone-dim);
+    letter-spacing: 0.15em;
+  }
+  .race-search-input {
+    width: 100%;
+    padding: 10px 14px;
+    background: var(--navy-2);
+    border: 1px solid var(--grid-line);
+    border-radius: 3px;
+    color: var(--bone);
+    font-family: 'Source Serif 4', serif;
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+  .race-search-input:focus {
+    outline: none;
+    border-color: var(--amber);
+  }
+  .race-row {
+    cursor: pointer;
+    transition: background 100ms;
+  }
+  .race-row:hover {
+    background: rgba(212, 160, 74, 0.05);
+  }
+  .bet-row {
+    cursor: pointer;
+    transition: background 100ms;
+  }
+  .bet-row:hover {
+    background: rgba(212, 160, 74, 0.05);
+  }
+  /* Bet status pill colors in modal */
+  .bet-status.OPEN { color: var(--amber); }
+  .bet-status.WON { color: var(--phosphor); }
+  .bet-status.LOST { color: var(--crimson); }
+  .bet-status.VOIDED { color: var(--muted); }
   /* H2H picker */
   .h2h-picker {
     display: grid;
@@ -540,7 +859,7 @@
     padding: 16px;
   }
   .h2h-label {
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.2em;
     color: var(--muted);
     font-size: 11px;
@@ -548,7 +867,7 @@
   }
   .h2h-marble-picker {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 8px;
   }
   .h2h-marble-btn {
@@ -583,7 +902,7 @@
     border: 1px solid rgba(255,255,255,0.15);
   }
   .h2h-marble-btn .lane {
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     font-size: 11px;
     letter-spacing: 0.1em;
   }
@@ -593,7 +912,7 @@
     justify-content: center;
   }
   .h2h-vs-text {
-    font-family: 'Playfair Display', serif;
+    font-family: 'Cormorant Garamond', serif;
     font-style: italic;
     font-weight: 700;
     color: var(--amber);
@@ -614,7 +933,7 @@
   .h2h-preview {
     color: var(--bone);
     font-size: 13px;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
   }
   .h2h-preview strong { color: var(--phosphor); }
   .btn-secondary {
@@ -622,7 +941,7 @@
     color: var(--navy);
     border: none;
     padding: 10px 20px;
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.2em;
     font-size: 13px;
     cursor: pointer;
@@ -636,7 +955,7 @@
     cursor: not-allowed;
   }
   .h2h-active-label {
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.25em;
     color: var(--muted);
     font-size: 11px;
@@ -693,7 +1012,7 @@
     margin-bottom: 14px;
   }
   .totals-header h3 {
-    font-family: 'Playfair Display', serif;
+    font-family: 'Cormorant Garamond', serif;
     font-style: italic;
     color: var(--bone);
     font-size: 18px;
@@ -707,7 +1026,7 @@
   }
   .totals-line span {
     color: var(--amber);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-weight: 600;
   }
   .totals-buttons {
@@ -738,18 +1057,18 @@
     color: var(--navy);
   }
   .totals-btn-side {
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     font-size: 16px;
     letter-spacing: 0.3em;
   }
   .totals-btn-line {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 12px;
     color: var(--muted);
   }
   .totals-btn.selected .totals-btn-line { color: rgba(10,18,32,0.6); }
   .totals-btn-odds {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 18px;
     font-weight: 700;
     color: var(--phosphor);
@@ -791,14 +1110,14 @@
   }
   .parlay-leg .leg-info { font-size: 13px; color: var(--bone); }
   .parlay-leg .leg-info .leg-market {
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     font-size: 9px;
     letter-spacing: 0.2em;
     color: var(--muted);
     margin-bottom: 2px;
   }
   .parlay-leg .leg-odds {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 14px;
     color: var(--phosphor);
     font-weight: 600;
@@ -827,16 +1146,51 @@
     font-size: 22px;
   }
   .parlay-summary .row .k { color: var(--muted); letter-spacing: 0.1em; font-size: 11px; text-transform: uppercase; }
-  .parlay-summary .row .v { color: var(--phosphor); font-weight: 500; font-family: 'JetBrains Mono', monospace; }
+  .parlay-summary .row .v { color: var(--phosphor); font-weight: 500; font-family: 'Recursive', 'Recursive', ui-monospace, monospace; }
 
   .bet-grid {
     display: grid;
-    grid-template-columns: 48px repeat(8, 1fr);
-    gap: 3px;
-    margin-top: 8px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .odds-toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .odds-toggle-label {
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .odds-toggle-group {
+    display: inline-flex;
+    background: var(--navy-3);
+    border: 1px solid var(--grid-line);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .odds-toggle-btn {
+    background: transparent;
+    border: 0;
+    color: var(--muted);
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
+    font-size: 11px;
+    padding: 5px 10px;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: all 120ms ease;
+  }
+  .odds-toggle-btn:hover { color: var(--bone); background: rgba(63,224,140,0.05); }
+  .odds-toggle-btn.active {
+    background: var(--phosphor-dim);
+    color: var(--phosphor);
   }
   .grid-header, .grid-row-label {
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.1em;
     color: var(--muted);
     font-size: 13px;
@@ -850,7 +1204,7 @@
     font-size: 14px;
   }
   .grid-row-label .pos-num {
-    font-family: 'Playfair Display', serif;
+    font-family: 'Cormorant Garamond', serif;
     font-style: italic;
     font-weight: 900;
     font-size: 20px;
@@ -866,7 +1220,7 @@
     align-items: center;
     gap: 4px;
     padding: 8px 4px;
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.1em;
   }
   .grid-header .marble-dot {
@@ -896,12 +1250,30 @@
     0%, 100% { opacity: 0.2; }
     50% { opacity: 0.6; }
   }
+  /* Bet slip flash on selection */
+  @keyframes slipFlash {
+    0% { box-shadow: 0 0 0 0 rgba(212, 160, 74, 0); }
+    20% { box-shadow: 0 0 0 4px rgba(212, 160, 74, 0.55), 0 0 24px rgba(212, 160, 74, 0.4); border-color: var(--amber); }
+    100% { box-shadow: 0 0 0 0 rgba(212, 160, 74, 0); }
+  }
+  .slip.flash {
+    animation: slipFlash 600ms cubic-bezier(0.4, 0.0, 0.2, 1);
+  }
+  /* On mobile drawer, also flash the drawer header text */
+  @keyframes slipMetaFlash {
+    0% { color: var(--bone); }
+    30% { color: var(--amber); }
+    100% { color: var(--muted); }
+  }
+  .slip.flash .slip-drawer-meta {
+    animation: slipMetaFlash 600ms ease-out;
+  }
   .grid-header .lane-label {
     color: var(--phosphor);
     font-size: 13px;
   }
   .grid-header .marble-name {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 9px;
     letter-spacing: 0.1em;
     color: var(--bone);
@@ -915,53 +1287,96 @@
 
   .cell {
     position: relative;
-    aspect-ratio: 1 / 1;
-    min-width: 0;
-    background: var(--navy-3);
+    background:
+      linear-gradient(135deg, rgba(232, 222, 198, 0.02), transparent 50%),
+      var(--navy-3);
     border: 1px solid var(--grid-line);
-    border-radius: 2px;
+    border-radius: 3px;
     cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
     transition: all 120ms ease;
     overflow: hidden;
+    min-width: 0;
+    height: 92px;
+    box-sizing: border-box;
+    box-shadow:
+      inset 0 1px 0 rgba(232, 222, 198, 0.05),
+      0 1px 2px rgba(0,0,0,0.3);
   }
   .cell::before {
     content: "";
     position: absolute; inset: 0;
-    background: radial-gradient(circle at 50% 120%, rgba(63,224,140,0.15), transparent 70%);
+    background: radial-gradient(circle at 50% 120%, rgba(212, 160, 74, 0.18), transparent 70%);
     opacity: 0; transition: opacity 200ms;
   }
   .cell:hover {
-    border-color: var(--phosphor);
-    background: #1a2a4f;
+    border-color: var(--amber);
+    background: linear-gradient(135deg, rgba(212, 160, 74, 0.06), transparent 50%), #2f4a3a;
   }
   .cell:hover::before { opacity: 1; }
-  .cell.selected {
-    background: linear-gradient(145deg, var(--phosphor-dim), #1c5a3c);
-    border-color: var(--phosphor);
-    box-shadow: 0 0 0 1px var(--phosphor), 0 6px 20px rgba(63,224,140,0.25);
+  /* Position label: big, centered */
+  .cell .cell-pos {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -55%);
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-weight: 600;
+    font-size: 56px;
+    line-height: 1;
+    color: var(--bone);
+    letter-spacing: -0.01em;
+    pointer-events: none;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+    white-space: nowrap;
   }
-  .cell.selected .cell-lane { color: rgba(10,18,32,0.7); }
+  .cell .cell-pos-suf {
+    font-size: 0.45em;
+    vertical-align: super;
+    margin-left: 1px;
+    letter-spacing: 0;
+    font-style: italic;
+  }
+  /* American odds: bottom-right, brass tones */
   .cell .cell-odds {
-    font-family: 'JetBrains Mono', monospace;
-    font-weight: 700;
+    position: absolute;
+    bottom: 6px;
+    right: 8px;
+    font-family: 'Recursive', ui-monospace, monospace;
+    font-variation-settings: "MONO" 1, "CASL" 0.5, "wght" 700;
     font-size: 14px;
     color: var(--phosphor);
     letter-spacing: -0.02em;
     line-height: 1;
+    pointer-events: none;
   }
-  .cell .cell-lane {
-    font-size: 9px;
-    color: var(--muted);
-    letter-spacing: 0.15em;
-    margin-top: 3px;
+  .cell.selected {
+    background: linear-gradient(145deg, var(--amber), var(--phosphor-dim));
+    border-color: var(--amber);
+    box-shadow:
+      0 0 0 1px var(--amber),
+      0 6px 20px rgba(212, 160, 74, 0.3),
+      inset 0 1px 0 rgba(255,255,255,0.15);
   }
+  /* Projected odds: cell is unselected but showing what odds WOULD be if added */
+  .cell.projected .cell-odds {
+    color: var(--bone-dim);
+    font-style: italic;
+  }
+  .cell.projected::after {
+    content: "+";
+    position: absolute;
+    top: 5px;
+    right: 7px;
+    font-family: 'Recursive', monospace;
+    font-size: 13px;
+    color: var(--amber);
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  .cell.selected .cell-pos { color: rgba(26,40,32,0.95); text-shadow: none; }
   .cell.selected .cell-odds {
     color: var(--navy);
-    font-weight: 700;
   }
   .cell.locked {
     cursor: not-allowed;
@@ -985,20 +1400,24 @@
     padding: 24px;
     position: sticky; top: 24px;
   }
+  .slip-drawer-header { display: none; }
+  .slip-drawer-content { display: block; }
   .slip h2 {
-    font-family: 'Playfair Display', serif;
-    font-weight: 900;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 700;
     font-style: italic;
-    font-size: 28px;
+    font-size: 32px;
     color: var(--amber);
     margin: 0 0 4px;
+    letter-spacing: -0.01em;
   }
   .slip .slip-sub {
-    font-family: 'Bebas Neue', sans-serif;
-    letter-spacing: 0.3em;
-    color: var(--muted);
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
+    letter-spacing: 0.28em;
+    color: var(--bone-dim);
     font-size: 11px;
     margin-bottom: 20px;
+    text-transform: uppercase;
   }
   .slip-rows {
     min-height: 120px;
@@ -1084,7 +1503,7 @@
     align-items: flex-start;
   }
   .tutorial-icon {
-    font-family: 'Playfair Display', serif;
+    font-family: 'Cormorant Garamond', serif;
     font-style: italic;
     font-weight: 900;
     font-size: 24px;
@@ -1096,7 +1515,7 @@
     flex: 1;
   }
   .tutorial-title {
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.2em;
     color: var(--phosphor);
     font-size: 13px;
@@ -1129,7 +1548,7 @@
     background: transparent;
     border: 1px solid var(--grid-line);
     color: var(--muted);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 9px;
     letter-spacing: 0.15em;
     padding: 2px 6px;
@@ -1152,7 +1571,7 @@
     background: var(--navy-3);
     border: 1px solid var(--grid-line);
     color: var(--bone);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 18px;
     padding: 12px;
     border-radius: 2px;
@@ -1173,7 +1592,7 @@
     border: 1px solid var(--grid-line);
     color: var(--bone);
     padding: 6px 10px;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 11px;
     cursor: pointer;
     border-radius: 2px;
@@ -1189,7 +1608,7 @@
     color: var(--navy);
     border: none;
     padding: 16px;
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     font-size: 18px;
     letter-spacing: 0.25em;
     cursor: pointer;
@@ -1209,7 +1628,7 @@
     background: transparent;
     color: var(--muted);
     border: none;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 11px;
     letter-spacing: 0.15em;
     cursor: pointer;
@@ -1234,14 +1653,14 @@
     font-size: 12px;
   }
   .ticker .label {
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.3em;
     color: var(--phosphor);
   }
   .ticker .order {
     display: flex;
     gap: 8px;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
   }
   .ticker .order .slot {
     background: var(--navy-3);
@@ -1257,7 +1676,7 @@
     letter-spacing: 0.2em;
   }
   .ticker .order .slot .ln {
-    font-family: 'Playfair Display', serif;
+    font-family: 'Cormorant Garamond', serif;
     font-style: italic;
     font-weight: 900;
     font-size: 18px;
@@ -1280,7 +1699,7 @@
     backdrop-filter: blur(8px);
   }
   .sim-bar .s-label {
-    font-family: 'Bebas Neue', sans-serif;
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
     letter-spacing: 0.3em;
     color: var(--muted);
     margin-right: 10px;
@@ -1290,7 +1709,7 @@
     border: 1px solid var(--grid-line);
     color: var(--bone);
     padding: 6px 12px;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Recursive', 'Recursive', ui-monospace, monospace;
     font-size: 11px;
     cursor: pointer;
     border-radius: 2px;
@@ -1327,7 +1746,167 @@
     to { transform: translateX(0); opacity: 1; }
   }
 
+  /* JS-controlled mobile drawer (in case media query misses on some browsers/iframes) */
+  body.viewport-narrow .slip {
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    width: 100% !important;
+    max-height: 56px;
+    overflow: hidden;
+    transition: max-height 280ms cubic-bezier(0.4, 0.0, 0.2, 1);
+    z-index: 100;
+    border-radius: 12px 12px 0 0;
+    border: 1px solid var(--grid-line);
+    border-bottom: 0;
+    padding: 0;
+    background: linear-gradient(180deg, var(--navy-2), var(--navy));
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.5);
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column;
+  }
+  body.viewport-narrow .slip.open {
+    max-height: none;
+  }
+  body.viewport-narrow .slip::before {
+    content: "";
+    display: block;
+    position: absolute;
+    top: 6px; left: 50%;
+    transform: translateX(-50%);
+    width: 40px; height: 4px;
+    border-radius: 2px;
+    background: var(--muted);
+    opacity: 0.6;
+    pointer-events: none;
+    z-index: 2;
+  }
+  body.viewport-narrow .slip-drawer-header {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 18px 12px;
+    cursor: pointer;
+    user-select: none;
+    flex-shrink: 0;
+    background: linear-gradient(180deg, var(--navy-2), rgba(31, 49, 39, 0.95));
+    z-index: 1;
+  }
+  body.viewport-narrow .slip-drawer-header .slip-drawer-title {
+    font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
+    letter-spacing: 0.2em;
+    color: var(--bone);
+    font-size: 14px;
+  }
+  body.viewport-narrow .slip-drawer-header .slip-drawer-meta {
+    font-family: 'Recursive', ui-monospace, monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  body.viewport-narrow .slip-drawer-header .slip-drawer-meta .v { color: var(--phosphor); }
+  body.viewport-narrow .slip-drawer-header .slip-drawer-arrow {
+    color: var(--muted);
+    font-size: 14px;
+    transition: transform 200ms;
+  }
+  body.viewport-narrow .slip.open .slip-drawer-header .slip-drawer-arrow {
+    transform: rotate(180deg);
+  }
+  body.viewport-narrow .slip-drawer-content {
+    padding: 0 24px 24px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  body.viewport-narrow .slip > .slip-drawer-content > h2,
+  body.viewport-narrow .slip > .slip-drawer-content > .slip-sub { display: none; }
+  body.viewport-narrow .main { padding-bottom: 64px !important; }
+
   /* ===== MOBILE / TABLET RESPONSIVE ===== */
+  @media (max-width: 1080px) {
+    /* === Mobile/tablet bet slip: bottom drawer === */
+    .slip {
+      position: fixed !important;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      width: 100% !important;
+      max-height: 56px;
+      overflow: hidden;
+      transition: max-height 280ms cubic-bezier(0.4, 0.0, 0.2, 1);
+      z-index: 100;
+      border-radius: 12px 12px 0 0;
+      border: 1px solid var(--grid-line);
+      border-bottom: 0;
+      padding: 0;
+      background: linear-gradient(180deg, var(--navy-2), var(--navy));
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.5);
+      margin: 0 !important;
+      display: flex;
+      flex-direction: column;
+    }
+    .slip.open {
+      max-height: none;
+    }
+    /* Drawer handle pill at top */
+    .slip::before {
+      content: "";
+      display: block;
+      position: absolute;
+      top: 6px; left: 50%;
+      transform: translateX(-50%);
+      width: 40px; height: 4px;
+      border-radius: 2px;
+      background: var(--muted);
+      opacity: 0.6;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .slip-drawer-header {
+      display: flex !important;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 18px 12px;
+      cursor: pointer;
+      user-select: none;
+      flex-shrink: 0;
+      background: linear-gradient(180deg, var(--navy-2), rgba(31, 49, 39, 0.95));
+      z-index: 1;
+    }
+    .slip-drawer-header .slip-drawer-title {
+      font-family: 'IM Fell English SC', 'Cormorant Garamond', serif;
+      letter-spacing: 0.2em;
+      color: var(--bone);
+      font-size: 14px;
+    }
+    .slip-drawer-header .slip-drawer-meta {
+      font-family: 'Recursive', ui-monospace, monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .slip-drawer-header .slip-drawer-meta .v { color: var(--phosphor); }
+    .slip-drawer-header .slip-drawer-arrow {
+      color: var(--muted);
+      font-size: 14px;
+      transition: transform 200ms;
+    }
+    .slip.open .slip-drawer-header .slip-drawer-arrow {
+      transform: rotate(180deg);
+    }
+    .slip-drawer-content {
+      padding: 0 24px 24px;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    /* Hide the original h2 + subtitle (drawer header replaces them) */
+    .slip > .slip-drawer-content > h2,
+    .slip > .slip-drawer-content > .slip-sub { display: none; }
+    /* Add bottom padding so drawer doesn't cover content */
+    .main { padding-bottom: 64px !important; }
+  }
+
   @media (max-width: 760px) {
     body { font-size: 14px; }
     .container {
@@ -1372,22 +1951,13 @@
     /* Hide the inner sidebar (Bet Types) on mobile */
     .sub-sidebar { display: none; }
 
-    /* Make the betting grid scrollable horizontally if too wide */
-    .grid-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .bet-grid {
-      min-width: 560px;  /* ensure cells stay usable */
-    }
-    .cell { padding: 8px 4px; min-height: 44px; }
-    .cell-odds { font-size: 12px; }
+    /* Grid fits viewport with no horizontal scroll */
+    .grid-wrap { overflow-x: hidden; }
+    .bet-grid { gap: 2px; }
+    .cell { padding: 0; height: 90px; }
+    .cell .cell-pos { font-size: 44px; }
+    .cell .cell-odds { font-size: 14px; }
     .marble-name { font-size: 9px; }
-    .grid-row-label { font-size: 12px; padding: 6px; }
-
-    /* Bet slip becomes full-width and below grid */
-    .slip {
-      position: static !important;
-      width: 100% !important;
-      margin-top: 12px;
-    }
 
     /* Quick stake buttons layout */
     .quick-stakes { flex-wrap: wrap; }
@@ -1420,9 +1990,10 @@
   /* Very small screens (< 480px) */
   @media (max-width: 480px) {
     .brand-name { font-size: 24px; }
-    .bet-grid { min-width: 480px; }
-    .cell { padding: 6px 2px; }
-    .cell-odds { font-size: 10px; }
+    .bet-grid { gap: 2px; }
+    .cell { padding: 0; height: 76px; }
+    .cell .cell-pos { font-size: 36px; }
+    .cell .cell-odds { font-size: 12px; }
     .user-stats { gap: 6px; }
     .user-stat .v { font-size: 11px; }
     .user-stat .k { font-size: 8px; }
@@ -1458,8 +2029,6 @@
       </div>
       <div class="user-stats">
         <div class="user-stat"><span class="k">BAL</span><span class="v" id="user-balance">$1000</span></div>
-        <div class="user-stat"><span class="k">W/L</span><span class="v" id="user-wl">0-0</span></div>
-        <div class="user-stat"><span class="k">P&L</span><span class="v" id="user-pnl">—</span></div>
       </div>
     </div>
     <div class="status-panel">
@@ -1489,7 +2058,6 @@
         <button class="tab-btn active" data-tab="position" onclick="switchTab('position')">POSITION</button>
         <button class="tab-btn" data-tab="h2h" onclick="switchTab('h2h')">H2H</button>
         <button class="tab-btn" data-tab="totals" onclick="switchTab('totals')">TOTALS</button>
-        <button class="tab-btn" data-tab="parlay" onclick="switchTab('parlay')">PARLAY</button>
         <button class="tab-btn" data-tab="mybets" onclick="switchTab('mybets')">MY BETS</button>
         <button class="tab-btn" data-tab="leaderboard" onclick="switchTab('leaderboard')">LEADERBOARD</button>
         <button class="tab-btn" data-tab="admin" onclick="switchTab('admin')" id="admin-tab-btn" style="display:none">ADMIN</button>
@@ -1503,6 +2071,14 @@
 
         <div class="tab-pane-area">
           <div class="tab-content" id="tab-position">
+            <div class="odds-toggle-row">
+              <span class="odds-toggle-label">ODDS</span>
+              <div class="odds-toggle-group">
+                <button class="odds-toggle-btn active" data-format="american">American</button>
+                <button class="odds-toggle-btn" data-format="decimal">Decimal</button>
+                <button class="odds-toggle-btn" data-format="percent">%</button>
+              </div>
+            </div>
             <div class="bet-grid" id="bet-grid"></div>
           </div>
 
@@ -1572,14 +2148,9 @@
             <div class="totals-help">Lines are set by the operator before each race based on track conditions. Odds reflect roughly even chance with house edge.</div>
           </div>
 
-          <div class="tab-content hidden" id="tab-parlay">
-            <div class="parlay-help">A parlay combines all your selections — they ALL must hit for the parlay to pay out. Combined odds are the multiplied product of each leg.</div>
-            <div class="parlay-legs" id="parlay-legs"><div class="empty-msg">Add selections from any tab to build a parlay</div></div>
-            <div class="parlay-summary" id="parlay-summary"></div>
-          </div>
-
           <div class="tab-content hidden" id="tab-mybets">
-            <div class="admin-help">Your bet history — auto-refreshes when bets settle.</div>
+            <div class="admin-help">All your bets — open bets show in orange, wins in green, losses in red. Updates live.</div>
+            <div class="mybets-pnl" id="mybets-pnl"></div>
             <div class="mybets-list" id="mybets-list">
               <div class="empty-msg" style="text-align:center;color:var(--muted);padding:20px">No bets yet.</div>
             </div>
@@ -1602,19 +2173,43 @@
             <div class="admin-lanes" id="admin-lanes"></div>
             <div class="admin-actions">
               <button class="btn btn-primary" onclick="startRaceWithLanes()">START RACE</button>
+              <button class="btn btn-drop" onclick="adminDropGate()">DROP GATE</button>
+              <button class="btn" onclick="adminForceFinish()">VOID RACE</button>
+              <button class="btn" onclick="adminSettleRace()">SETTLE</button>
               <button class="btn" onclick="seedMarbles()">SEED MARBLES</button>
             </div>
             <div class="admin-status" id="admin-status"></div>
 
-            <div class="admin-help" style="margin-top:24px">All bets in current race</div>
-            <div class="admin-totals" id="admin-totals" style="padding:12px 16px;color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:12px">—</div>
+            <div class="admin-help" style="margin-top:24px">House P&L</div>
+            <div class="mybets-pnl" id="admin-house-pnl"></div>
+
+            <div class="admin-help" style="margin-top:24px">Current race · all bets</div>
+            <div class="admin-totals" id="admin-totals">—</div>
             <div class="admin-allbets" id="admin-allbets"></div>
+
+            <div class="admin-help" style="margin-top:24px">Race history</div>
+            <input type="text" id="race-search" placeholder="Search by race # or status..." class="race-search-input" />
+            <div class="admin-races" id="admin-races"></div>
           </div>
         </div>
       </div>
     </div>
 
-    <aside class="slip">
+    <!-- Race details modal -->
+    <div class="modal-overlay" id="race-modal" style="display:none">
+      <div class="modal-card">
+        <button class="modal-close" onclick="closeRaceModal()">×</button>
+        <div id="race-modal-content"></div>
+      </div>
+    </div>
+
+    <aside class="slip" id="slip">
+      <div class="slip-drawer-header" onclick="toggleSlipDrawer()">
+        <span class="slip-drawer-title">BET SLIP</span>
+        <span class="slip-drawer-meta" id="slip-drawer-meta">No selections</span>
+        <span class="slip-drawer-arrow">⌃</span>
+      </div>
+      <div class="slip-drawer-content">
       <h2>Bet Slip</h2>
       <div class="slip-sub">Tap cells to build selection</div>
 
@@ -1647,7 +2242,7 @@
       </div>
 
       <div class="stake-input">
-        <input type="number" id="stake" value="10" min="1" step="1" />
+        <input type="number" id="stake" value="10" min="0.10" step="0.10" />
       </div>
       <div class="chips">
         <button class="chip" data-stake="5">$5</button>
@@ -1659,17 +2254,18 @@
 
       <button class="btn" id="place-bet" disabled>PLACE BET</button>
       <button class="clear-btn" id="clear-btn">× Clear Selection</button>
+      </div>
     </aside>
   </div>
 
   <div class="ticker">
     <div class="label">LIVE // FINISH ORDER</div>
     <div class="order" id="finish-order"></div>
-    <div class="label" id="marbles-label">8 MARBLES</div>
+    <div class="label" id="marbles-label">6 MARBLES</div>
   </div>
 </div>
 
-<div class="sim-bar">
+<div class="sim-bar" id="sim-bar" style="display:none">
   <span class="s-label">SIM</span>
   <button onclick="demoCreate()">New Race</button>
   <button onclick="demoStart()">Drop Gate</button>
@@ -1690,7 +2286,7 @@
 // ============================================================
 
 const API_BASE = localStorage.getItem('marbledowns_api') || 'http://localhost:3000';
-const NUM_LANES = 8;
+const NUM_LANES = 6;
 const HOUSE_EDGE = 1/15;  // 0.0666... → $100 straight win pays exactly $750
 const MAX_PAYOUT = 1_000_000;
 
@@ -1732,13 +2328,17 @@ const MARBLE_COLORS = {
   'Red':     '#e63946',
   'Orange':  '#ff8a2a',
   'Yellow':  '#ffd60a',
-  'Green':   '#06d6a0',
+  'Green':   '#39ff14',
   'Cyan':    '#4cc9f0',
   'Blue':    '#3a86ff',
   'Purple':  '#9b5de5',
   'Pink':    '#f15bb5',
   'White':   '#f4f0e8',
-  'Black':   '#1a1a2e',
+  'Black':      '#1a1a2e',
+  'Neon Green': '#39ff14',
+  'Baby Blue':  '#3a86ff',
+  'Dark Blue':  '#1d3557',
+  'Dark Green': '#2a9d8f',
 };
 
 function marbleColor(name) {
@@ -1756,8 +2356,8 @@ function initMock() {
 function demoLoadMarbles() {
   if (!state.mock) return;
   const pool = [
-    {name:'Rolls-Royce'},{name:'Quicksilver'},{name:'Nebula'},{name:'Obsidian'},
-    {name:'Phantom'},{name:'Cinder'},{name:'Zephyr'},{name:'Vortex'},
+    {name:'Yellow'},{name:'Orange'},{name:'Green'},
+    {name:'White'},{name:'Red'},{name:'Blue'},
   ];
   const shuffled = pool.slice().sort(() => Math.random() - 0.5);
   state.marbles = [];
@@ -1946,11 +2546,53 @@ function computeSelectionOdds(selection, h2hSelection, totalsSelection) {
 }
 
 // ---- Rendering ----
+function formatCellOdds(prob) {
+  if (prob === undefined || prob === null || prob <= 0 || prob >= 1) return '—';
+  // Apply house edge to convert true probability into displayed odds
+  const HOUSE_EDGE = 0.067;
+  const decimal = (1 - HOUSE_EDGE) / prob;
+  return formatDecimalOdds(decimal, prob);
+}
+
+function formatDecimalOdds(decimal, trueProb) {
+  if (!isFinite(decimal) || decimal <= 1.0) return '—';
+  if (ODDS_FORMAT === 'percent') {
+    if (trueProb !== undefined) return `${(trueProb * 100).toFixed(1)}%`;
+    // Derive prob from decimal if not given
+    return `${(100 / decimal).toFixed(1)}%`;
+  }
+  if (ODDS_FORMAT === 'decimal') {
+    return decimal.toFixed(2);
+  }
+  // American odds: positive when underdog, negative when favorite
+  if (decimal >= 2.0) {
+    return `+${Math.round((decimal - 1) * 100)}`;
+  } else {
+    return `${Math.round(-100 / (decimal - 1))}`;
+  }
+}
+
+function setupOddsToggle() {
+  document.querySelectorAll('.odds-toggle-btn').forEach(btn => {
+    if (btn.dataset.format === ODDS_FORMAT) btn.classList.add('active');
+    else btn.classList.remove('active');
+    btn.addEventListener('click', () => {
+      ODDS_FORMAT = btn.dataset.format;
+      localStorage.setItem('marbledowns_odds_format', ODDS_FORMAT);
+      document.querySelectorAll('.odds-toggle-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.format === ODDS_FORMAT);
+      });
+      renderGrid();
+      renderSlip();
+    });
+  });
+}
+
 function renderGrid() {
   const g = document.getElementById('bet-grid');
   const locked = state.status !== 'IDLE' && state.status !== 'ARMED' && state.status !== 'LOADING';
   const bettingOpen = state.status === 'ARMED';
-  let html = '<div class="corner"></div>';
+  let html = '';
   for (let l = 1; l <= NUM_LANES; l++) {
     const marble = state.marbles.find(m => m.lane === l);
     if (marble) {
@@ -1968,20 +2610,57 @@ function renderGrid() {
       </div>`;
     }
   }
+  // When 1+ selection exists, show projected combined odds in unselected cells.
+  // Selected cells show the CURRENT combined odds for the active selection.
+  // Cells whose addition wouldn't improve odds (or hit cap) are locked.
+  const hasMultiSelect = state.selection.size >= 1;
+  let currentCombinedOdds = null;
+  if (hasMultiSelect) {
+    const result = computeSelectionOdds(state.selection, state.h2hSelection, state.totalsSelection);
+    if (result && result.valid) currentCombinedOdds = result;
+  }
+
   for (let p = 1; p <= NUM_LANES; p++) {
     const suffix = p === 1 ? 'st' : p === 2 ? 'nd' : p === 3 ? 'rd' : 'th';
-    html += `<div class="grid-row-label"><span class="pos-num">${p}</span>${suffix}</div>`;
     for (let l = 1; l <= NUM_LANES; l++) {
       const key = `${l}:${p}`;
       const prob = state.grid[key];  // 0-1
-      const selected = state.selection.has(key) ? 'selected' : '';
+      const isSelected = state.selection.has(key);
+      const selected = isSelected ? 'selected' : '';
       const winner = (state.finishingOrder[p - 1] === l && state.status === 'SETTLED') ? 'winner' : '';
-      const disabled = (!bettingOpen && !selected) ? 'locked' : '';
       const laneHasMarble = state.marbles.find(m => m.lane === l);
       const unassigned = !laneHasMarble ? 'locked' : '';
-      const pctText = (prob !== undefined && prob !== null) ? `${(prob * 100).toFixed(1)}%` : '—';
-      html += `<div class="cell ${selected} ${winner} ${disabled} ${unassigned}" data-lane="${l}" data-pos="${p}">
-        <div class="cell-odds">${pctText}</div>
+
+      let oddsText;
+      let projectedClass = '';
+
+      if (hasMultiSelect && currentCombinedOdds) {
+        if (isSelected) {
+          // Show current combined odds on the highlighted (already-selected) cells
+          oddsText = formatDecimalOdds(currentCombinedOdds.decimalOdds, currentCombinedOdds.trueProbability);
+        } else if (laneHasMarble) {
+          // Show projected combined odds if THIS cell were added
+          const trial = new Map(state.selection);
+          trial.set(key, true);
+          const projected = computeSelectionOdds(trial, state.h2hSelection, state.totalsSelection);
+          if (projected && projected.valid) {
+            oddsText = formatDecimalOdds(projected.decimalOdds, projected.trueProbability);
+            projectedClass = 'projected';
+          } else {
+            oddsText = '—';
+          }
+        } else {
+          oddsText = '—';
+        }
+      } else {
+        oddsText = formatCellOdds(prob);
+      }
+
+      const disabled = (!bettingOpen && !isSelected) ? 'locked' : '';
+
+      html += `<div class="cell ${selected} ${winner} ${disabled} ${unassigned} ${projectedClass}" data-lane="${l}" data-pos="${p}">
+        <div class="cell-pos">${p}<span class="cell-pos-suf">${suffix}</span></div>
+        <div class="cell-odds">${oddsText}</div>
       </div>`;
     }
   }
@@ -1996,8 +2675,40 @@ function renderGrid() {
       else state.selection.set(k, true);
       renderGrid();
       renderSlip();
+      flashSlip();
     });
   });
+}
+
+function flashSlip() {
+  const slip = document.getElementById('slip');
+  if (!slip) return;
+  // Remove and re-add to retrigger animation
+  slip.classList.remove('flash');
+  void slip.offsetWidth;
+  slip.classList.add('flash');
+}
+
+function toggleSlipDrawer() {
+  const slip = document.getElementById('slip');
+  if (!slip) return;
+  slip.classList.toggle('open');
+}
+
+function updateSlipDrawerMeta() {
+  const meta = document.getElementById('slip-drawer-meta');
+  if (!meta) return;
+  const cellCount = state.selection.size;
+  const h2hCount = state.h2hSelection.size;
+  const totalsCount = state.totalsSelection.size;
+  const total = cellCount + h2hCount + totalsCount;
+  if (total === 0) {
+    meta.innerHTML = 'No selections';
+    return;
+  }
+  const stake = parseFloat(document.getElementById('stake').value) || 0;
+  const word = total === 1 ? 'selection' : 'selections';
+  meta.innerHTML = `<span class="v">${total}</span> ${word} · <span class="v">$${stake.toFixed(2)}</span>`;
 }
 
 function renderSlip() {
@@ -2014,26 +2725,53 @@ function renderSlip() {
     document.getElementById('place-bet').disabled = true;
     document.getElementById('slip-toggle').style.display = 'none';
     document.getElementById('slip-toggle').innerHTML = '';
+    updateSlipDrawerMeta();
     return;
   }
   const posSuffix = (p) => p === 1 ? 'st' : p === 2 ? 'nd' : p === 3 ? 'rd' : 'th';
   const posList = (positions) => {
     const sorted = [...positions].sort((a, b) => a - b);
-    // Check if contiguous 1..n (top-N)
+    const N = NUM_LANES;
     const isTopN = sorted[0] === 1 && sorted.every((p, i) => p === i + 1);
-    if (isTopN) return { label: `Top ${sorted.length}`, isTopN: true, n: sorted.length };
-    return { label: sorted.map(p => p + posSuffix(p)).join(' or '), isTopN: false };
+    const isBottomN = sorted[sorted.length-1] === N && sorted.every((p, i) => p === N - sorted.length + 1 + i);
+    if (isTopN && sorted.length > 1) return { label: `Top ${sorted.length} Finish`, isTopN: true, isBottomN: false, n: sorted.length };
+    if (isBottomN && sorted.length > 1) return { label: `Bottom ${sorted.length} Finish`, isTopN: false, isBottomN: true, n: sorted.length };
+    if (sorted.length === 1) return { label: `${sorted[0]}${posSuffix(sorted[0])} Place`, isTopN: false, isBottomN: false };
+    if (sorted.length === 2) return { label: `Finish ${sorted[0]}${posSuffix(sorted[0])} or ${sorted[1]}${posSuffix(sorted[1])}`, isTopN: false, isBottomN: false };
+    return { label: `Finish ${sorted.map(p => p + posSuffix(p)).join(' or ')}`, isTopN: false, isBottomN: false };
   };
+  const laneToLabel = (l) => laneLabel(l);
   const laneList = (lanes) => {
     const sorted = [...lanes].sort((a, b) => a - b);
-    if (sorted.length === 1) return `Lane ${sorted[0]}`;
-    if (sorted.length === 2) return `Lane ${sorted[0]} & Lane ${sorted[1]}`;
-    return `Lanes ${sorted.slice(0, -1).join(', ')} & ${sorted[sorted.length-1]}`;
+    if (sorted.length === 1) return laneToLabel(sorted[0]);
+    if (sorted.length === 2) return `${laneToLabel(sorted[0])} & ${laneToLabel(sorted[1])}`;
+    return sorted.slice(0, -1).map(laneToLabel).join(', ') + ' & ' + laneToLabel(sorted[sorted.length-1]);
   };
 
   const components = hasCells ? findComponents(state.selection) : [];
   const rows = [];
-  for (const comp of components) {
+  let exactaHandled = false;
+
+  // Special case: Exacta / Exact Order — every cell maps to a unique lane AND unique position
+  if (hasCells && state.selection.size >= 2) {
+    const allCells = Array.from(state.selection.keys()).map(k => {
+      const [l, p] = k.split(':').map(Number);
+      return { lane: l, position: p };
+    });
+    const uniqueLanes = new Set(allCells.map(c => c.lane));
+    const uniquePositions = new Set(allCells.map(c => c.position));
+    if (uniqueLanes.size === allCells.length && uniquePositions.size === allCells.length) {
+      const sorted = [...allCells].sort((a, b) => a.position - b.position);
+      const isContiguousFrom1 = sorted[0].position === 1 &&
+        sorted.every((c, i) => c.position === i + 1);
+      const kindLabel = isContiguousFrom1 ? 'Exacta' : 'Exact Order';
+      const lines = sorted.map(c => `${c.position}${posSuffix(c.position)} ${laneToLabel(c.lane)}`);
+      rows.push({ left: kindLabel, right: lines.join(', ') });
+      exactaHandled = true;
+    }
+  }
+
+  if (!exactaHandled) for (const comp of components) {
     const lanes = [...comp.lanes].sort((a, b) => a - b);
     const positions = [...comp.positions].sort((a, b) => a - b);
     const pInfo = posList(comp.positions);
@@ -2042,9 +2780,10 @@ function renderSlip() {
     if (lanes.length === 1) {
       if (positions.length === 1) {
         const p = positions[0];
-        rows.push({ left: `${p}${posSuffix(p)} place`, right: `Lane ${lanes[0]}` });
+        const label = p === 1 ? '1st Place' : (p === 2 ? '2nd Place' : (p === 3 ? '3rd Place' : `${p}th Place`));
+        rows.push({ left: label, right: laneToLabel(lanes[0]) });
       } else {
-        rows.push({ left: pInfo.label, right: `Lane ${lanes[0]}` });
+        rows.push({ left: pInfo.label, right: laneToLabel(lanes[0]) });
       }
       continue;
     }
@@ -2052,41 +2791,38 @@ function renderSlip() {
     // Single position, multiple lanes = OR
     if (positions.length === 1) {
       const p = positions[0];
+      const label = p === 1 ? '1st Place' : (p === 2 ? '2nd Place' : (p === 3 ? '3rd Place' : `${p}th Place`));
       rows.push({
-        left: `${p}${posSuffix(p)} place`,
-        right: lanes.map(l => `L${l}`).join(' OR '),
+        left: label,
+        right: lanes.map(laneToLabel).join(' OR '),
       });
       continue;
     }
 
     // Mixed — lanes vs positions relationship
     if (lanes.length < positions.length) {
-      // Each of these lanes finishes in the position range
-      // Pure multi-lane top-N (complete rectangle) is the common case
       const isComplete = comp.cells.length === lanes.length * positions.length;
       if (isComplete && pInfo.isTopN) {
         rows.push({
-          left: laneList(comp.lanes),
-          right: `all finish ${pInfo.label}`,
+          left: pInfo.label,
+          right: laneList(comp.lanes),
         });
       } else {
         rows.push({
-          left: pInfo.isTopN ? `All ${pInfo.label.toLowerCase()}` : `All in ${pInfo.label}`,
+          left: pInfo.label,
           right: laneList(comp.lanes),
         });
       }
     } else if (lanes.length > positions.length) {
-      // Positions all filled by these lanes (OR across positions)
       rows.push({
         left: pInfo.label,
         right: `any of ${laneList(comp.lanes)}`,
       });
     } else {
-      // Square (n × n) matrix — "these lanes take these positions"
       if (pInfo.isTopN && lanes.length === positions.length) {
         rows.push({
           left: pInfo.label,
-          right: laneList(comp.lanes) + ' (in any order)',
+          right: laneList(comp.lanes) + ' (any order)',
         });
       } else {
         rows.push({
@@ -2101,8 +2837,8 @@ function renderSlip() {
   for (const key of state.h2hSelection.keys()) {
     const [w, l] = key.split('>').map(Number);
     rows.push({
-      left: `H2H — beats Lane ${l}`,
-      right: `Lane ${w}`,
+      left: `Head-to-Head`,
+      right: `${laneToLabel(w)} beats ${laneToLabel(l)}`,
     });
   }
 
@@ -2110,7 +2846,7 @@ function renderSlip() {
   for (const [key, t] of state.totalsSelection.entries()) {
     const kindLabel = t.kind === 'race_time' ? 'Race Time' : 'Margin';
     rows.push({
-      left: `${kindLabel} ${t.side.toUpperCase()} ${(t.thresholdMs/1000).toFixed(2)}s`,
+      left: `${kindLabel} ${t.side === 'over' ? 'Over' : 'Under'} ${(t.thresholdMs/1000).toFixed(2)}s`,
       right: `${t.decimalOdds.toFixed(2)}x`,
     });
   }
@@ -2138,8 +2874,9 @@ function renderSlip() {
     && sel.size === lanesUsed.size
     && sel.size === posUsed.size
     && posUsed.size >= 2;
-  const canPromoteToAnyOrder = isStrictPattern;
-  const canDemoteToExact = isCompleteRect && lanesUsed.size === posUsed.size && lanesUsed.size >= 2;
+  // Only offer "promote to any-order" when small (otherwise it covers everything and is confusing)
+  const canPromoteToAnyOrder = isStrictPattern && lanesUsed.size <= 3;
+  const canDemoteToExact = isCompleteRect && lanesUsed.size === posUsed.size && lanesUsed.size >= 2 && lanesUsed.size <= 3;
 
   // Show toggle if either direction is possible
   const toggleEl = document.getElementById('slip-toggle');
@@ -2217,6 +2954,7 @@ function renderSlip() {
   document.getElementById('v-winnings').textContent = '$' + formatNum(payout - stake);
   document.getElementById('v-payout').textContent = '$' + formatNum(payout);
   document.getElementById('place-bet').disabled = stake <= 0 || state.status === 'STARTED' || state.status === 'FINISHED';
+  updateSlipDrawerMeta();
 }
 
 // ---- Formatting helpers ----
@@ -2278,7 +3016,6 @@ function renderAll() {
   renderGrid();
   renderH2HPicker();
   renderTotals();
-  renderParlay();
   renderSidebar();
   renderSlip();
   renderStatus();
@@ -2295,7 +3032,20 @@ function switchTab(tabName) {
   });
   if (tabName === 'leaderboard') refreshLeaderboard();
   if (tabName === 'mybets') refreshMyBets();
-  if (tabName === 'admin') refreshAdminBets();
+  if (tabName === 'admin') {
+    refreshAdminBets();
+    refreshAdminRaces();
+    refreshHousePnl();
+    // Wire the search input once
+    const searchEl = document.getElementById('race-search');
+    if (searchEl && !searchEl._wired) {
+      searchEl._wired = true;
+      searchEl.addEventListener('input', (e) => {
+        state.raceSearch = e.target.value;
+        renderAdminRaces();
+      });
+    }
+  }
   renderSidebar();
 }
 
@@ -2311,14 +3061,13 @@ function renderSidebar() {
   let html = '';
   if (state.activeTab === 'position') {
     html = `
-      <h4>Bet Types</h4>
-      <a class="sidebar-link active">Straight & Combos</a>
-      <div class="sidebar-meta">
-        <strong>Click cells</strong> to bet on lanes finishing in specific positions.<br><br>
-        <strong>Same row</strong> = OR (any of these lanes finishes here).<br><br>
-        <strong>Same lane, multiple rows</strong> = top-N finish.<br><br>
-        <strong>Different lanes & rows</strong> = exact pattern (exacta, trifecta).
+      <h4>Last Results</h4>
+      <div id="sidebar-last-results">
+        <div style="color:var(--muted);font-style:italic;font-size:11px;padding:8px 0">Loading...</div>
       </div>`;
+    el.innerHTML = html;
+    renderLastResultsSidebar();
+    return;
   } else if (state.activeTab === 'h2h') {
     html = `
       <h4>About H2H</h4>
@@ -2343,6 +3092,59 @@ function renderSidebar() {
       </div>`;
   }
   el.innerHTML = html;
+}
+
+// Marble color by name (for circle indicators in last results)
+const MARBLE_COLORS_BY_NAME = {
+  'Yellow': '#f5d65a',
+  'Orange': '#f08436',
+  'Green':  '#4eb84e',
+  'White':  '#e8e2d2',
+  'Red':    '#c83838',
+  'Blue':   '#3b6ec8',
+  'Dark Blue': '#1f3b6e',
+  'Dark Green': '#1f5a3c',
+};
+
+async function renderLastResultsSidebar() {
+  const el = document.getElementById('sidebar-last-results');
+  if (!el) return;
+  try {
+    const res = await fetch(`${API_BASE}/races/history?limit=10`);
+    if (!res.ok) return;
+    const races = await res.json();
+    // Find the most recent SETTLED race with a finishing order
+    const settled = races.filter(r => r.status === 'SETTLED' && r.finishing_order && r.finishing_order.length > 0);
+    if (settled.length === 0) {
+      el.innerHTML = '<div style="color:var(--muted);font-style:italic;font-size:11px;padding:8px 0">No settled races yet.</div>';
+      return;
+    }
+    const r = settled[0];
+    // Need lane → marble name mapping. Fetch the race details.
+    const detailRes = await fetch(`${API_BASE}/races/${r.id}/all-bets`);
+    if (!detailRes.ok) return;
+    const detail = await detailRes.json();
+    const marbles = (detail.race?.marbles || []);
+    const laneToMarble = {};
+    marbles.forEach(m => { laneToMarble[m.lane] = m.name; });
+
+    let html = `<div class="last-results-card" onclick="openRaceModal('${r.id}')">`;
+    html += `<div class="last-results-title">Race #${r.race_number}</div>`;
+    r.finishing_order.forEach((lane, idx) => {
+      const place = idx + 1;
+      const name = laneToMarble[lane] || `L${lane}`;
+      const color = MARBLE_COLORS_BY_NAME[name] || 'var(--muted)';
+      html += `<div class="last-results-row">
+        <span class="lr-place">${place}</span>
+        <span class="lr-circle" style="background:${color}"></span>
+        <span class="lr-name">${name}</span>
+      </div>`;
+    });
+    html += `</div>`;
+    el.innerHTML = html;
+  } catch (e) {
+    el.innerHTML = '<div style="color:var(--muted);font-style:italic;font-size:11px;padding:8px 0">Failed to load.</div>';
+  }
 }
 
 // ===== H2H PICKER =====
@@ -2422,6 +3224,7 @@ function addH2HFromPicker() {
   state.h2hPickerWinner = null;
   state.h2hPickerLoser = null;
   renderAll();
+  flashSlip();
 }
 
 function renderH2HActiveList() {
@@ -2495,6 +3298,7 @@ function addTotal(kind, side) {
     });
   }
   renderAll();
+  flashSlip();
 }
 
 // ===== PARLAY =====
@@ -2608,7 +3412,7 @@ function toast(msg, isError) {
 }
 
 // ---- Event handlers ----
-document.getElementById('stake').addEventListener('input', () => { renderSlip(); renderParlay(); });
+document.getElementById('stake').addEventListener('input', () => { renderSlip(); });
 document.getElementById('clear-btn').addEventListener('click', () => {
   state.selection.clear();
   state.h2hSelection.clear();
@@ -2619,7 +3423,10 @@ document.getElementById('clear-btn').addEventListener('click', () => {
 });
 document.querySelectorAll('.chip').forEach(c => {
   c.addEventListener('click', () => {
-    document.getElementById('stake').value = c.dataset.stake;
+    const stakeEl = document.getElementById('stake');
+    const current = parseFloat(stakeEl.value) || 0;
+    const add = parseFloat(c.dataset.stake) || 0;
+    stakeEl.value = (current + add).toFixed(2);
     renderSlip();
   });
 });
@@ -2652,7 +3459,7 @@ document.getElementById('place-bet').addEventListener('click', async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         userId: currentUser.userId,
-        stake: stake * 100,
+        stake: Math.round(stake * 100),
         selection: { cells, h2h, totals },
       }),
     });
@@ -2664,6 +3471,7 @@ document.getElementById('place-bet').addEventListener('click', async () => {
     state.totalsSelection.clear();
     renderAll();
     refreshUserStats();
+    refreshMyBets();
   } catch (e) {
     toast(e.message, true);
   }
@@ -2695,7 +3503,10 @@ function doLogin() {
   document.getElementById('user-name').textContent = name;
   // Show admin tab if logged in as 'admin'
   const adminBtn = document.getElementById('admin-tab-btn');
-  if (adminBtn) adminBtn.style.display = (name.toLowerCase() === ADMIN_NAME) ? '' : 'none';
+  const isAdmin = (name.toLowerCase() === ADMIN_NAME);
+  if (adminBtn) adminBtn.style.display = isAdmin ? '' : 'none';
+  const simBar = document.getElementById('sim-bar');
+  if (simBar) simBar.style.display = 'none'; // SIM bar disabled — admin tab has these buttons
   refreshUserStats();
   refreshLeaderboard();
 }
@@ -2717,7 +3528,10 @@ function tryRestoreLogin() {
       document.getElementById('login-overlay').classList.add('hidden');
       document.getElementById('user-name').textContent = currentUser.name;
       const adminBtn = document.getElementById('admin-tab-btn');
-      if (adminBtn) adminBtn.style.display = (currentUser.name.toLowerCase() === ADMIN_NAME) ? '' : 'none';
+      const isAdmin = (currentUser.name.toLowerCase() === ADMIN_NAME);
+      if (adminBtn) adminBtn.style.display = isAdmin ? '' : 'none';
+      const simBar = document.getElementById('sim-bar');
+      if (simBar) simBar.style.display = 'none'; // SIM bar disabled — admin tab has these buttons
       refreshUserStats();
     } catch (e) {
       currentUser = null;
@@ -2731,24 +3545,27 @@ async function refreshUserStats() {
     const res = await fetch(`${API_BASE}/users/${currentUser.userId}/stats`);
     if (!res.ok) return;
     const stats = await res.json();
-    // Balance = starting balance + net P&L (in cents from backend)
+    // Balance = starting + settled P&L - currently open stakes (since the money's locked up)
     const pnlDollars = stats.netPnl / 100;
-    const balance = STARTING_BALANCE + pnlDollars;
-    document.getElementById('user-balance').textContent = '$' + balance.toFixed(2);
-    document.getElementById('user-wl').textContent =
-      `${stats.betsWon}-${stats.betsPlaced - stats.betsWon}`;
-    const pnlEl = document.getElementById('user-pnl');
-    if (stats.betsPlaced === 0) {
-      pnlEl.textContent = '—';
-      pnlEl.classList.remove('positive', 'negative');
-    } else if (pnlDollars >= 0) {
-      pnlEl.textContent = '+$' + pnlDollars.toFixed(2);
-      pnlEl.classList.add('positive');
-      pnlEl.classList.remove('negative');
-    } else {
-      pnlEl.textContent = '-$' + Math.abs(pnlDollars).toFixed(2);
-      pnlEl.classList.add('negative');
-      pnlEl.classList.remove('positive');
+    const openStaked = (stats.stakedOpen || 0) / 100;
+    const balance = STARTING_BALANCE + pnlDollars - openStaked;
+    const balEl = document.getElementById('user-balance');
+    if (balEl) balEl.textContent = '$' + balance.toFixed(2);
+    // Render the P&L stats block in MY BETS tab — only counts SETTLED bets
+    const pnlBlock = document.getElementById('mybets-pnl');
+    if (pnlBlock) {
+      const wins = stats.betsWon;
+      const settledLosses = stats.betsPlaced - stats.betsWon - (stats.betsOpen || 0);
+      const pnlClass = pnlDollars > 0 ? 'pos' : (pnlDollars < 0 ? 'neg' : '');
+      const settledCount = stats.betsPlaced - (stats.betsOpen || 0);
+      const pnlText = settledCount === 0
+        ? '—'
+        : (pnlDollars >= 0 ? '+$' + pnlDollars.toFixed(2) : '-$' + Math.abs(pnlDollars).toFixed(2));
+      const openInfo = stats.betsOpen ? ` <span style="color:var(--muted);font-size:0.8em">(${stats.betsOpen} open)</span>` : '';
+      pnlBlock.innerHTML =
+        `<div class="stat ${pnlClass}"><span class="v">${pnlText}</span><span class="k">P&L (SETTLED)</span></div>` +
+        `<div class="stat"><span class="v">${wins}-${settledLosses}</span><span class="k">W-L</span></div>` +
+        `<div class="stat"><span class="v">${stats.betsPlaced}${openInfo}</span><span class="k">TOTAL BETS</span></div>`;
     }
   } catch (e) {
     console.warn('user stats fetch failed:', e.message);
@@ -2791,24 +3608,91 @@ async function refreshLeaderboard() {
 }
 
 // Format a bet selection compactly for display
-function describeBet(selection) {
+function laneLabel(laneNum, marbles) {
+  // Returns "Yellow (L1)" if marble color is known, else "L1"
+  const list = marbles || state.marbles || [];
+  const m = list.find(x => x.lane === laneNum);
+  return m ? `${m.name} (L${laneNum})` : `L${laneNum}`;
+}
+
+function ordinal(n) {
+  const s = String(n);
+  return s + (s === '1' ? 'st' : s === '2' ? 'nd' : s === '3' ? 'rd' : 'th');
+}
+
+function describeBet(selection, marbles) {
   const parts = [];
   if (selection.cells && selection.cells.length > 0) {
-    const cellsByPos = {};
-    selection.cells.forEach(c => {
-      if (!cellsByPos[c.position]) cellsByPos[c.position] = [];
-      cellsByPos[c.position].push(c.lane);
-    });
-    Object.keys(cellsByPos).sort().forEach(pos => {
-      const lanes = cellsByPos[pos].sort((a, b) => a - b).join(',');
-      parts.push(`L${lanes} @ ${pos}${pos === '1' ? 'st' : pos === '2' ? 'nd' : pos === '3' ? 'rd' : 'th'}`);
-    });
+    // Detect "exact order" pattern: each lane appears in exactly one position,
+    // and each position has exactly one lane (i.e. a permutation/exacta).
+    const allCells = selection.cells;
+    const uniqueLanes = new Set(allCells.map(c => c.lane));
+    const uniquePositions = new Set(allCells.map(c => c.position));
+    const isExactPattern =
+      allCells.length >= 2 &&
+      uniqueLanes.size === allCells.length &&
+      uniquePositions.size === allCells.length;
+
+    if (isExactPattern) {
+      // Sort by position so we read "1st: X, 2nd: Y, 3rd: Z"
+      const sorted = [...allCells].sort((a, b) => a.position - b.position);
+      const labels = sorted.map(c => `${ordinal(c.position)} ${laneLabel(c.lane, marbles)}`);
+      const kind = sorted.length === allCells.length && sorted[0].position === 1 && sorted[sorted.length-1].position === sorted.length
+        ? `Exacta` : `Exact Order`;
+      parts.push(`${kind}: ${labels.join(', ')}`);
+    } else {
+      // Group by lane and by position
+      const cellsByLane = {};
+      const cellsByPos = {};
+      allCells.forEach(c => {
+        (cellsByLane[c.lane] = cellsByLane[c.lane] || []).push(c.position);
+        (cellsByPos[c.position] = cellsByPos[c.position] || []).push(c.lane);
+      });
+
+      const N = NUM_LANES;
+      const laneKeys = Object.keys(cellsByLane);
+      const posKeys = Object.keys(cellsByPos);
+
+      laneKeys.forEach(laneStr => {
+        const lane = Number(laneStr);
+        const positions = cellsByLane[laneStr].sort((a, b) => a - b);
+        if (positions.length === 1) {
+          const pos = positions[0];
+          if (pos === 1) parts.push(`1st Place: ${laneLabel(lane, marbles)}`);
+          else if (pos === N) parts.push(`Last Place: ${laneLabel(lane, marbles)}`);
+          else parts.push(`To finish ${ordinal(pos)}: ${laneLabel(lane, marbles)}`);
+        } else {
+          // Multiple positions for same lane
+          const isTopN = positions.every((p, i) => p === i + 1);
+          // bottom N: last N positions, e.g. [N-2, N-1, N]
+          const isBottomN = positions.every((p, i) => p === N - positions.length + 1 + i);
+          if (isTopN) {
+            parts.push(`Top ${positions.length} Finish: ${laneLabel(lane, marbles)}`);
+          } else if (isBottomN) {
+            parts.push(`Bottom ${positions.length} Finish: ${laneLabel(lane, marbles)}`);
+          } else if (positions.length === 2) {
+            parts.push(`Finish ${ordinal(positions[0])} or ${ordinal(positions[1])}: ${laneLabel(lane, marbles)}`);
+          } else {
+            const labels = positions.map(p => ordinal(p)).join(' or ');
+            parts.push(`Finish ${labels}: ${laneLabel(lane, marbles)}`);
+          }
+        }
+      });
+
+      // Also describe "two lanes both finish in the same position" (already handled above),
+      // and broader "lanes A, B both finish 1st-or-Nth" type patterns are emitted by lane loop.
+    }
   }
   if (selection.h2h && selection.h2h.length > 0) {
-    selection.h2h.forEach(h => parts.push(`L${h.winnerLane} > L${h.loserLane}`));
+    selection.h2h.forEach(h => {
+      parts.push(`H2H: ${laneLabel(h.winnerLane, marbles)} beats ${laneLabel(h.loserLane, marbles)}`);
+    });
   }
   if (selection.totals && selection.totals.length > 0) {
-    selection.totals.forEach(t => parts.push(`${t.kind} ${t.side} ${(t.thresholdMs / 1000).toFixed(1)}s`));
+    selection.totals.forEach(t => {
+      const seconds = (t.thresholdMs / 1000).toFixed(1);
+      parts.push(`${t.kind === 'race_time' ? 'Race time' : 'Margin'} ${t.side === 'over' ? 'over' : 'under'} ${seconds}s`);
+    });
   }
   return parts.join(' + ') || '—';
 }
@@ -2831,7 +3715,7 @@ async function refreshMyBets() {
       const payoutDollars = (b.potentialPayout / 100).toFixed(2);
       const desc = describeBet(b.selection);
       const raceLabel = b.raceNumber ? `#${b.raceNumber}` : '—';
-      html += `<div class="bet-row">
+      html += `<div class="bet-row" onclick="openRaceModal('${b.raceId || ''}')">
         <span class="bet-race">${raceLabel}</span>
         <span class="bet-desc">${desc}</span>
         <span class="bet-stake">$${stakeDollars}</span>
@@ -2892,14 +3776,242 @@ async function refreshAdminBets() {
   }
 }
 
+async function refreshAdminRaces() {
+  try {
+    const res = await fetch(`${API_BASE}/races/history?limit=100`);
+    if (!res.ok) return;
+    const races = await res.json();
+    state.adminRaces = races;
+    renderAdminRaces();
+  } catch (e) {
+    console.warn('admin races fetch failed:', e.message);
+  }
+}
+
+function renderAdminRaces() {
+  const list = document.getElementById('admin-races');
+  if (!list) return;
+  const races = state.adminRaces || [];
+  const search = (state.raceSearch || '').toLowerCase().trim();
+  const filtered = search
+    ? races.filter(r => {
+        const num = String(r.race_number || '');
+        const status = (r.status || '').toLowerCase();
+        return num.includes(search) || status.includes(search);
+      })
+    : races;
+  if (filtered.length === 0) {
+    list.innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px">No races match.</div>';
+    return;
+  }
+  let html = '';
+  filtered.forEach(r => {
+    const num = r.race_number ? '#' + r.race_number : '—';
+    const order = r.finishing_order && r.finishing_order.length > 0
+      ? 'L' + r.finishing_order.join(' → L')
+      : '—';
+    const stakeC = Number(r.total_stake);
+    const payoutC = Number(r.total_payout);
+    const houseC = stakeC - payoutC; // positive = house won, negative = house lost
+    const stake = (stakeC / 100).toFixed(2);
+    const houseDollars = (Math.abs(houseC) / 100).toFixed(2);
+    const houseSign = houseC >= 0 ? '+$' : '-$';
+    const houseColorClass = houseC > 0 ? 'house-pos' : (houseC < 0 ? 'house-neg' : '');
+    html += `<div class="race-row" onclick="openRaceModal('${r.id}')">
+      <span class="race-num">${num}</span>
+      <span class="race-status ${r.status}">${r.status}</span>
+      <span class="race-order" title="${order}">${order}</span>
+      <span class="race-stat"><span class="v">${r.bet_count}</span> bets</span>
+      <span class="race-stat">$<span class="v">${stake}</span></span>
+      <span class="race-stat ${houseColorClass}">${houseSign}<span class="v">${houseDollars}</span></span>
+    </div>`;
+  });
+  list.innerHTML = html;
+}
+
+async function refreshHousePnl() {
+  try {
+    const res = await fetch(`${API_BASE}/admin/stats`);
+    if (!res.ok) return;
+    const stats = await res.json();
+    const pnlBlock = document.getElementById('admin-house-pnl');
+    if (!pnlBlock) return;
+    const pnlDollars = stats.housePnl / 100;
+    const pnlClass = pnlDollars > 0 ? 'pos' : (pnlDollars < 0 ? 'neg' : '');
+    const pnlText = pnlDollars >= 0 ? '+$' + pnlDollars.toFixed(2) : '-$' + Math.abs(pnlDollars).toFixed(2);
+    pnlBlock.innerHTML =
+      `<div class="stat ${pnlClass}"><span class="v">${pnlText}</span><span class="k">HOUSE P&L</span></div>` +
+      `<div class="stat"><span class="v">${stats.uniqueUsers}</span><span class="k">USERS</span></div>` +
+      `<div class="stat"><span class="v">${stats.totalBets}</span><span class="k">TOTAL BETS</span></div>` +
+      `<div class="stat"><span class="v">${stats.openBets}</span><span class="k">OPEN</span></div>`;
+  } catch (e) {
+    console.warn('house pnl fetch failed:', e.message);
+  }
+}
+
+// === Race detail modal ===
+async function openRaceModal(raceId) {
+  const modal = document.getElementById('race-modal');
+  const content = document.getElementById('race-modal-content');
+  modal.style.display = 'flex';
+  content.innerHTML = '<div style="text-align:center;color:var(--muted);padding:40px">Loading…</div>';
+  try {
+    const res = await fetch(`${API_BASE}/races/${raceId}/all-bets`);
+    if (!res.ok) {
+      content.innerHTML = '<div style="text-align:center;color:var(--crimson);padding:40px">Failed to load.</div>';
+      return;
+    }
+    const data = await res.json();
+    content.innerHTML = renderRaceDetail(data);
+  } catch (e) {
+    content.innerHTML = `<div style="text-align:center;color:var(--crimson);padding:40px">Error: ${e.message}</div>`;
+  }
+}
+
+function closeRaceModal() {
+  document.getElementById('race-modal').style.display = 'none';
+}
+
+// Close modal on overlay click (not card click)
+document.addEventListener('DOMContentLoaded', () => {
+  const overlay = document.getElementById('race-modal');
+  if (overlay) {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeRaceModal();
+    });
+  }
+  // On mobile, lift the slip out of nested containers so position:fixed pins to viewport
+  reparentSlipForViewport();
+  window.addEventListener('resize', reparentSlipForViewport);
+});
+
+let _slipOriginalParent = null;
+let _slipOriginalNextSibling = null;
+function reparentSlipForViewport() {
+  const slip = document.getElementById('slip');
+  if (!slip) return;
+  const isMobile = window.innerWidth <= 1080;
+  // Toggle a body class so CSS can also key off it (belt-and-suspenders vs media query mismatches)
+  document.body.classList.toggle('viewport-narrow', isMobile);
+  if (isMobile && slip.parentElement !== document.body) {
+    _slipOriginalParent = slip.parentElement;
+    _slipOriginalNextSibling = slip.nextElementSibling;
+    document.body.appendChild(slip);
+  } else if (!isMobile && _slipOriginalParent && slip.parentElement === document.body) {
+    if (_slipOriginalNextSibling && _slipOriginalNextSibling.parentElement === _slipOriginalParent) {
+      _slipOriginalParent.insertBefore(slip, _slipOriginalNextSibling);
+    } else {
+      _slipOriginalParent.appendChild(slip);
+    }
+  }
+}
+
+function renderRaceDetail(data) {
+  const r = data.race || {};
+  const num = r.raceNumber ? '#' + r.raceNumber : '—';
+  const status = r.status || '—';
+  const marbles = (r.marbles || []).slice().sort((a, b) => a.lane - b.lane);
+  const finishingOrder = r.finishingOrder || [];
+
+  // Starting gate (lane → marble name)
+  let startingGateHtml = '';
+  marbles.forEach(m => {
+    startingGateHtml += `<div class="lane-row">
+      <span class="lane-tag">L${m.lane}</span>
+      <span>${m.name}</span>
+    </div>`;
+  });
+
+  // Finish order
+  let finishHtml = '';
+  if (finishingOrder.length > 0) {
+    finishingOrder.forEach((lane, idx) => {
+      const place = idx + 1;
+      const sfx = place === 1 ? 'st' : place === 2 ? 'nd' : place === 3 ? 'rd' : 'th';
+      const m = marbles.find(x => x.lane === lane);
+      finishHtml += `<div class="finish-row">
+        <span class="lane-tag">${place}${sfx}</span>
+        <span class="lane-tag">L${lane}</span>
+        <span>${m ? m.name : '—'}</span>
+      </div>`;
+    });
+  } else {
+    finishHtml = '<div style="color:var(--muted);font-style:italic;padding:8px 0">Race not finished yet.</div>';
+  }
+
+  // Bets list
+  let betsHtml = '';
+  const bets = data.bets || [];
+  if (bets.length === 0) {
+    betsHtml = '<div style="color:var(--muted);font-style:italic;padding:8px 0">No bets on this race.</div>';
+  } else {
+    bets.forEach(b => {
+      const stake = '$' + (b.stake / 100).toFixed(2);
+      const payout = b.status === 'WON'
+        ? '+$' + (b.potentialPayout / 100).toFixed(2)
+        : (b.status === 'LOST' ? '-' + stake : (b.status === 'OPEN' ? 'pending' : '—'));
+      const desc = describeBet(b.selection, marbles);
+      const userTag = b.userId ? b.userId.replace(/^u_/, '@') : '—';
+      betsHtml += `<div class="bet-detail-row">
+        <span style="color:var(--bone-dim)">${userTag}</span>
+        <span style="color:var(--bone)">${desc}</span>
+        <span>${stake}</span>
+        <span>${payout}</span>
+        <span class="bet-status ${b.status}">${b.status}</span>
+      </div>`;
+    });
+  }
+
+  // Totals
+  const t = data.totals || {};
+  const totalStakeC = Number(t.totalStake || 0);
+  const totalPayoutC = Number(t.totalPayout || 0);
+  const totalStake = (totalStakeC / 100).toFixed(2);
+  const totalPayout = (totalPayoutC / 100).toFixed(2);
+  const houseHoldC = totalStakeC - totalPayoutC; // house P&L for this race in cents
+  const houseHold = (houseHoldC / 100).toFixed(2);
+  const housePct = totalStakeC > 0 ? ((houseHoldC / totalStakeC) * 100).toFixed(1) : '0.0';
+  const houseClass = houseHoldC > 0 ? 'pos' : (houseHoldC < 0 ? 'neg' : '');
+  const houseSign = houseHoldC >= 0 ? '+$' : '-$';
+  const houseDisplay = houseSign + Math.abs(houseHoldC / 100).toFixed(2);
+
+  return `
+    <h2>Race ${num}</h2>
+    <div class="modal-sub">${status} · ${t.betCount || 0} bets · ${t.userCount || 0} users</div>
+
+    <div class="modal-stats">
+      <div class="modal-stat"><span class="v">$${totalStake}</span><span class="k">STAKED</span></div>
+      <div class="modal-stat"><span class="v">$${totalPayout}</span><span class="k">PAID OUT</span></div>
+      <div class="modal-stat ${houseClass}"><span class="v">${houseDisplay}</span><span class="k">HOUSE P&L</span></div>
+      <div class="modal-stat ${houseClass}"><span class="v">${housePct}%</span><span class="k">HOLD</span></div>
+    </div>
+
+    <div class="modal-grid">
+      <div class="modal-section">
+        <h3>Starting Gate</h3>
+        ${startingGateHtml || '<div style="color:var(--muted);font-style:italic">No lane assignments.</div>'}
+      </div>
+
+      <div class="modal-section">
+        <h3>Finish Order</h3>
+        ${finishHtml}
+      </div>
+    </div>
+
+    <div class="modal-section">
+      <h3>All Bets</h3>
+      ${betsHtml}
+    </div>
+  `;
+}
+
 // Refresh stats periodically
 setInterval(() => {
   refreshUserStats();
   refreshLeaderboard();
   pollActiveRace();
-  // Also refresh whichever bet view is currently visible
-  if (state.activeTab === 'mybets') refreshMyBets();
-  if (state.activeTab === 'admin') refreshAdminBets();
+  refreshMyBets();
+  if (state.activeTab === 'admin') { refreshAdminBets(); refreshAdminRaces(); refreshHousePnl(); }
 }, 5000);
 
 // Poll for active race changes — if admin starts a new race, all users switch
@@ -2919,13 +4031,13 @@ async function pollActiveRace() {
 }
 
 // ===== ADMIN TAB =====
-const MARBLE_NAMES = ['Dark Blue', 'Dark Green', 'Yellow', 'Orange', 'Black', 'White', 'Red', 'Baby Blue'];
+const MARBLE_NAMES = ['Yellow', 'Orange', 'Green', 'White', 'Red', 'Blue'];
 
 function renderAdminLanes() {
   const container = document.getElementById('admin-lanes');
   if (!container) return;
   let html = '';
-  for (let lane = 1; lane <= 8; lane++) {
+  for (let lane = 1; lane <= NUM_LANES; lane++) {
     const defaultMarble = MARBLE_NAMES[lane - 1];
     html += `<div class="admin-lane">
       <span class="admin-lane-label">L${lane}</span>
@@ -2967,7 +4079,7 @@ async function startRaceWithLanes() {
   // Gather lane assignments
   const lanes = [];
   const seen = new Set();
-  for (let lane = 1; lane <= 8; lane++) {
+  for (let lane = 1; lane <= NUM_LANES; lane++) {
     const sel = document.getElementById(`admin-lane-${lane}`);
     const marbleName = sel.value;
     if (seen.has(marbleName)) {
@@ -2993,8 +4105,62 @@ async function startRaceWithLanes() {
     state.mock = false;
     state.raceId = race.id;
     connectWs(race.id);
-    status.textContent = `Race created: ${race.id.slice(0, 8)}... (ESP32 will pick it up within 3s)`;
+    status.textContent = `Race created (#${race.raceNumber || '?'}) — ESP32 will pick it up within 3s`;
     toast('Race armed — betting open');
+  } catch (e) {
+    status.classList.add('error');
+    status.textContent = 'Error: ' + e.message;
+  }
+}
+
+async function adminDropGate() {
+  if (!state.raceId) { toast('No active race', true); return; }
+  if (!confirm('Drop the gate now?')) return;
+  const status = document.getElementById('admin-status');
+  try {
+    const res = await fetch(`${API_BASE}/races/${state.raceId}/start`, { method: 'POST' });
+    if (!res.ok) throw new Error('Failed to drop gate');
+    status.classList.remove('error');
+    status.textContent = 'Gate drop queued — ESP32 picks it up in <1s';
+    toast('Gate dropped!');
+  } catch (e) {
+    status.classList.add('error');
+    status.textContent = 'Error: ' + e.message;
+  }
+}
+
+async function adminForceFinish() {
+  if (!state.raceId) { toast('No active race', true); return; }
+  if (!confirm('VOID this race and refund every bet? Use this if marbles failed to register. (If the result is clear on video, use a manual result instead.)')) return;
+  const status = document.getElementById('admin-status');
+  try {
+    const res = await fetch(`${API_BASE}/races/${state.raceId}/force-finish`, { method: 'POST' });
+    if (!res.ok) throw new Error('Failed');
+    status.classList.remove('error');
+    status.textContent = 'Race voided — all bets refunded.';
+    toast('Race voided, bets refunded');
+  } catch (e) {
+    status.classList.add('error');
+    status.textContent = 'Error: ' + e.message;
+  }
+}
+
+async function adminSettleRace() {
+  if (!state.raceId) { toast('No active race', true); return; }
+  if (!confirm('Settle this race? All open bets will be resolved.')) return;
+  const status = document.getElementById('admin-status');
+  try {
+    const res = await fetch(`${API_BASE}/races/${state.raceId}/settle`, { method: 'POST' });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Failed');
+    }
+    const result = await res.json();
+    status.classList.remove('error');
+    status.textContent = `Settled: ${result.settled} bets, $${(result.totalPayout/100).toFixed(2)} paid out`;
+    toast('Race settled');
+    refreshLeaderboard();
+    refreshUserStats();
   } catch (e) {
     status.classList.add('error');
     status.textContent = 'Error: ' + e.message;
@@ -3152,6 +4318,7 @@ if (localStorage.getItem('marbledowns_hideTutorial') === '1') {
 initMock();
 renderAll();
 renderAdminLanes();
+setupOddsToggle();
 tryRestoreLogin();
 // Try to connect to real backend
 demoCreate();

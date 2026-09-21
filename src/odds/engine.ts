@@ -52,6 +52,9 @@ function validateSelection(selection: BetSelection, numLanes: number): { ok: boo
   const hasCells = selection.cells.length > 0;
   const hasH2H = selection.h2h && selection.h2h.length > 0;
   if (!hasCells && !hasH2H) return { ok: false, reason: 'Empty selection' };
+  if (selection.totals && selection.totals.length > 0) {
+    return { ok: false, reason: 'Totals markets are not open yet' };
+  }
 
   // Validate cells
   const seen = new Set<string>();
@@ -274,7 +277,7 @@ function componentSatisfied(component: Component, order: number[]): boolean {
   return true;
 }
 
-function orderingMatchesSelection(order: number[], selection: BetSelection): boolean {
+export function orderingMatchesSelection(order: number[], selection: BetSelection): boolean {
   // Check H2H pairs: winnerLane must finish ahead (lower index) of loserLane
   if (selection.h2h && selection.h2h.length > 0) {
     for (const pair of selection.h2h) {
@@ -341,7 +344,14 @@ export function computeOdds(input: OddsInput): OddsResult {
   trueProb = Math.max(0, Math.min(1, trueProb));
   const implied = Math.min(1, trueProb * (1 + houseEdge));
   let decimalOdds = implied > 0 ? 1 / implied : maxOdds;
-  decimalOdds = Math.max(minOdds, Math.min(maxOdds, decimalOdds));
+  // Never clamp UP: raising short odds to the floor would give the bettor positive EV.
+  if (decimalOdds < minOdds) {
+    return {
+      trueProbability: trueProb, impliedProbability: implied, decimalOdds: 0,
+      valid: false, reason: `Odds too short (below ${minOdds})`,
+    };
+  }
+  decimalOdds = Math.min(maxOdds, decimalOdds);
 
   return {
     trueProbability: trueProb,

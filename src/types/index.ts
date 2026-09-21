@@ -27,7 +27,11 @@ export interface Marble {
 
 export interface Race {
   id: string;
+  raceNumber?: number;
   status: RaceStatus;
+  voidReason?: string;
+  reviewReason?: string;
+  resultSource?: string;
   marbles: Marble[];
   startedAt?: number;
   finishedAt?: number;
