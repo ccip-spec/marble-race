@@ -6,6 +6,10 @@
 import 'dotenv/config';
 import { Client } from 'pg';
 
+// Tests must not depend on the real secrets in .env; the security section sets its own.
+delete process.env.ADMIN_PASSWORD;
+delete process.env.DEVICE_KEY;
+
 const baseUrl = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/marble_race';
 const u = new URL(baseUrl);
 const testDb = u.pathname.replace(/^\//, '') + '_test';
@@ -493,7 +497,7 @@ async function main() {
       const race = await colorRace();
       let cur = json(await get('/api/race/current'));
       ok(cur.raceId === race.id && cur.status === 'idle', 'armed race shows on the admin page as idle');
-      ok((await post(`/races/${race.id}/void`, { reason: '' })).statusCode >= 400 && (await status(race.id)) === 'ARMED', 'void with an empty reason is refused and the race is untouched');
+      ok((await post(`/races/${race.id}/void`, { reason: '' })).statusCode === 400 && (await status(race.id)) === 'ARMED', 'void with an empty reason is a clean 400 and the race is untouched');
       await post(`/races/${race.id}/start`);
       for (let i = 0; i < N - 1; i++) await pass(race.id, LINEUP[i], 100 + i);
       await pass(race.id, LINEUP[N - 1], 900, [{ sensor: 'bottom', r: 120, g: 110, b: 95, c: 330, gain: 1, atimeMs: 24 }]);
@@ -513,6 +517,84 @@ async function main() {
       const vr = await post(`/races/${v.id}/void`, { reason: 'Marble stuck in chute' });
       ok(vr.statusCode === 200 && json(await get(`/races/${v.id}`)).voidReason === 'Marble stuck in chute', 'void reason is stored and returned');
       ok(json(await get('/api/race/current')).status === 'void', 'current race reports "void"');
+    }
+
+    section('Security: admin password + device key');
+    {
+      const inj = (method: string, url: string, headers: any = {}, payload?: any) =>
+        app.inject({ method: method as any, url, headers, payload: payload ?? (method === 'POST' ? {} : undefined) });
+      const basic = (pw: string) => ({ authorization: 'Basic ' + Buffer.from('admin:' + pw).toString('base64') });
+      const ADMIN = 'test-admin-pw', DEVICE = 'test-device-key';
+      const race2 = await colorRace(), race3 = await colorRace();   // created before the lock goes on; accepted passes on a not-started race void it, so race3 takes those
+      const race = await colorRace();
+
+      // unset = open (existing behaviour, so nothing breaks before you set them)
+      ok((await inj('GET', '/admin')).statusCode === 200, 'no ADMIN_PASSWORD set: /admin is open');
+      const { authWarnings } = await import('../api/auth');
+      ok(authWarnings().length === 2, 'server warns at startup about both missing secrets');
+
+      process.env.ADMIN_PASSWORD = ADMIN; process.env.DEVICE_KEY = DEVICE;
+      try {
+        ok(authWarnings().length === 0, 'no warnings once both are set');
+
+        // admin page + actions
+        const noAuth = await inj('GET', '/admin');
+        ok(noAuth.statusCode === 401 && String(noAuth.headers['www-authenticate']).startsWith('Basic'), '/admin without a password -> 401 + browser login prompt');
+        ok((await inj('GET', '/admin', basic('wrong'))).statusCode === 401, 'wrong password -> 401');
+        ok((await inj('GET', '/admin', { authorization: 'Basic ' + Buffer.from(ADMIN).toString('base64') })).statusCode === 401, 'password without the ":" separator -> 401');
+        ok((await inj('GET', '/admin', basic(ADMIN))).statusCode === 200, 'correct password (browser Basic auth) -> 200');
+        ok((await inj('GET', '/admin', { 'x-admin-password': ADMIN })).statusCode === 200, 'X-Admin-Password header works for scripts');
+        ok((await inj('GET', '/admin/stats')).statusCode === 401, '/admin/stats needs the password');
+
+        const guarded: [string, string, any?][] = [
+          ['POST', '/races', { marbles: [] }], ['POST', '/races/empty'], ['POST', '/races/with-lanes', { lanes: [] }],
+          ['POST', `/races/${race.id}/start`], ['POST', `/races/${race.id}/settle`], ['POST', `/races/${race.id}/force-finish`],
+          ['POST', `/races/${race.id}/void`, { reason: 'x' }], ['POST', `/races/${race.id}/manual-result`, { order: LINEUP.map(lane) }],
+          ['POST', `/races/${race.id}/marbles/1/probability`, { baseProbability: 0.5 }],
+          ['POST', '/hardware/active-race', { raceId: null }], ['POST', `/marbles/${race.id}/calibrate`, { r: 1, g: 1, b: 1 }],
+        ];
+        let allBlocked = true;
+        for (const [m, u, b] of guarded) { const r = await inj(m, u, {}, b); if (r.statusCode !== 401) { allBlocked = false; console.error('  not blocked:', m, u, r.statusCode); } }
+        ok(allBlocked, `all ${guarded.length} admin actions refuse requests without the password`);
+        ok((await status(race.id)) === 'ARMED', 'and the race was not touched');
+        ok((await inj('POST', `/races/${race.id}/void`, basic(ADMIN), { reason: 'Stuck marble' })).statusCode === 200 && (await status(race.id)) === 'VOIDED', 'with the password the void goes through');
+
+        // device endpoints
+        const passBody = { raceId: race3.id, timestampMs: 1, passId: 'sec-1', readings: readsFor(LINEUP[0]) };
+        ok((await inj('POST', '/sensors/finish-pass', {}, passBody)).statusCode === 401, 'finish-pass without the device key -> 401');
+        ok((await inj('POST', '/sensors/finish-pass', { 'x-device-key': 'nope' }, passBody)).statusCode === 401, 'wrong device key -> 401');
+        ok((await inj('POST', '/sensors/finish-pass', { 'x-device-key': DEVICE }, passBody)).statusCode !== 401, 'right device key is accepted');
+        ok((await inj('POST', '/sensors/finish-pass', basic(ADMIN), { ...passBody, passId: 'sec-2' })).statusCode !== 401, 'admin password also accepted on sensor endpoints (simulate buttons)');
+        ok((await inj('POST', '/sensors/event', {}, { raceId: race2.id, sensor: 'FINISH', lane: 1 })).statusCode === 401, '/sensors/event needs a key');
+        ok((await inj('POST', '/sensors/finish-color', {}, {})).statusCode === 401, 'legacy /sensors/finish-color needs a key');
+        ok((await inj('GET', '/hardware/pending')).statusCode === 401, '/hardware/pending needs a key');
+        ok((await inj('GET', '/hardware/pending', { 'x-device-key': DEVICE })).statusCode === 200, '/hardware/pending works with the key');
+        ok((await inj('POST', '/hardware/1/confirm')).statusCode === 401, '/hardware/:id/confirm needs a key');
+        ok((await inj('POST', `/races/${race2.id}/void`, { 'x-device-key': DEVICE }, { reason: 'x' })).statusCode === 401, 'the device key does NOT unlock admin actions');
+        ok((await status(race2.id)) === 'ARMED', 'race untouched by the rejected calls');
+
+        // still open to everyone
+        ok((await inj('GET', '/hardware/active-race')).statusCode === 200, 'active race id stays readable (betting page and ESP32 need it)');
+        ok((await inj('GET', '/api/race/current')).statusCode === 200 && (await inj('GET', '/leaderboard')).statusCode === 200 && (await inj('GET', '/races/history')).statusCode === 200, 'read-only feeds stay public');
+        ok((await inj('GET', '/')).statusCode === 200, 'betting page stays public');
+        const placed = await inj('POST', `/races/${race2.id}/bets`, {}, { userId: 'zed', selection: { cells: [{ lane: 1, position: 1 }] }, stake: 10 });
+        ok(placed.statusCode === 200, 'placing a bet stays public');
+        ok((await inj('POST', `/races/${race2.id}/odds`, {}, { cells: [{ lane: 1, position: 1 }] })).statusCode === 200, 'odds quotes stay public');
+        ok((await inj('POST', '/no-such-route', {}, {})).statusCode === 404, 'unknown URLs are still a plain 404');
+      } finally {
+        delete process.env.ADMIN_PASSWORD; delete process.env.DEVICE_KEY;
+      }
+    }
+
+    section('Bad input is a 400, not a 500');
+    {
+      const race = await colorRace();
+      const empty = await post(`/races/${race.id}/void`, { reason: '' });
+      ok(empty.statusCode === 400 && json(empty).error.includes('reason'), 'void with an empty reason -> 400 naming the field');
+      ok((await status(race.id)) === 'ARMED', 'race untouched');
+      ok((await post(`/races/${race.id}/manual-result`, { order: 'abc' })).statusCode === 400, 'malformed manual result -> 400');
+      ok((await post('/races', { marbles: [] })).statusCode === 400, 'malformed race creation -> 400');
+      ok((await post('/sensors/finish-pass', { raceId: 'not-a-uuid' })).statusCode === 400, 'malformed sensor payload -> 400');
     }
   }
 

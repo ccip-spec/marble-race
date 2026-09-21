@@ -30,6 +30,7 @@
 // ============================ EDIT THESE ============================
 const char* WIFI_SSID     = "YOUR_WIFI_NAME";      // copy from v4
 const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";  // copy from v4
+const char* DEVICE_KEY    = "PUT_YOUR_DEVICE_KEY_HERE";  // must equal DEVICE_KEY in the backend .env
 // Fallback only: the ESP32 normally finds the PC automatically (backend beacon on UDP 41234)
 const char* BACKEND_FALLBACK_URL = "http://10.0.0.143:3000";
 const uint16_t BEACON_PORT = 41234;
@@ -402,6 +403,7 @@ bool sendPass(const PassMsg& m) {
   http.setConnectTimeout(2000);
   http.setTimeout(3000);
   http.begin(getBackendUrl() + "/sensors/finish-pass");
+  http.addHeader("X-Device-Key", DEVICE_KEY);
   http.addHeader("Content-Type", "application/json");
   int code = http.POST((uint8_t*)body, strlen(body));
   String resp = code > 0 ? http.getString() : "";
@@ -445,6 +447,7 @@ void confirmCommand(int id) {
   http.setConnectTimeout(2000);
   http.setTimeout(3000);
   http.begin(getBackendUrl() + "/hardware/" + String(id) + "/confirm");
+  http.addHeader("X-Device-Key", DEVICE_KEY);
   http.addHeader("Content-Type", "application/json");
   http.POST("{}");
   http.end();
@@ -455,6 +458,7 @@ void pollCommands() {
   http.setConnectTimeout(2000);
   http.setTimeout(3000);
   http.begin(getBackendUrl() + "/hardware/pending");
+  http.addHeader("X-Device-Key", DEVICE_KEY);
   if (http.GET() != 200) { http.end(); return; }
   String resp = http.getString();
   http.end();

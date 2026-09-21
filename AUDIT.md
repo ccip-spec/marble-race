@@ -16,10 +16,13 @@ Status key: BLOCKER = must fix before racing that lineup · MUST = before anyone
    read voids the race (safe, but wasted). Rule: press Start, then release — or let the servo release them.
 
 ## B. Must-have before other people bet (even play money)
-7. **Admin UI gaps:** no button for manual result, no "under review" indicator, calibration warnings not shown,
-   no void reason field. Today these need API calls.
-8. **No security.** Anyone who can reach the server can settle/void races, send fake finish reads, or bet as any user.
-   Fine on your own PC; before others connect: admin password, device key for the ESP32, user login.
+7. ~~Admin UI gaps~~ **DONE.** `/admin` page: active race + status, "under review" banner with the reason, manual result
+   entry, void with a required reason, calibration warnings.
+8. **Security: admin password and device key DONE; user login still open.** Set `ADMIN_PASSWORD` and `DEVICE_KEY` in `.env`
+   (empty = unprotected; the server warns at startup). Admin password: `/admin` and every action that changes a race. Device
+   key: the ESP32's sensor/hardware calls (`X-Device-Key` header; must match `DEVICE_KEY` in the v5.1 firmware).
+   Still open: anyone can bet as any user name (no user login), and there is no HTTPS or lockout after wrong guesses,
+   so keep it on your home network until those are added.
 9. **Remote access:** the backend is on your PC. Friends on your WiFi can use your PC's LAN address; anyone else needs a tunnel.
 10. **Play-money bankroll:** no balance check — a user can bet without limit and go negative.
 11. **Stream spoiler:** the betting UI shows the result before viewers see it on the delayed stream. Add a reveal delay (Phase 4).

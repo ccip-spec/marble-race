@@ -4,11 +4,25 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { registerRoutes } from './api/routes';
 import { registerHistoryRoutes } from './api/history';
+import { registerAuth } from './api/auth';
 
 /** Builds the app without listening — used by the server and by the tests. */
 export async function buildApp(opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? true });
   await app.register(websocket);
+  registerAuth(app);   // must come before the routes
+
+  // Bad input from a client is a 400, not a 500
+  app.setErrorHandler((err: any, req, reply) => {
+    if (err?.name === 'ZodError') {
+      const msg = (err.issues ?? []).map((i: any) => `${(i.path ?? []).join('.') || 'body'}: ${i.message}`).join('; ');
+      return reply.code(400).send({ error: `Invalid request: ${msg}` });
+    }
+    const status = err?.statusCode && err.statusCode >= 400 ? err.statusCode : 500;
+    if (status >= 500) req.log.error(err);
+    return reply.code(status).send({ error: status >= 500 ? 'Internal server error' : err.message });
+  });
+
   await registerRoutes(app);
   await registerHistoryRoutes(app);
 

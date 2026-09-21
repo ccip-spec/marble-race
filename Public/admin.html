@@ -97,6 +97,7 @@
       return r.text().then(function (t) {
         var data = null;
         try { data = t ? JSON.parse(t) : null; } catch (e) { /* not JSON */ }
+        if (r.status === 401) throw new Error('Not logged in as admin. Reload this page and enter the admin password when asked.');
         if (!r.ok) throw new Error((data && (data.error || data.message)) || ('HTTP ' + r.status));
         return data;
       });

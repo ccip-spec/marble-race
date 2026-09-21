@@ -2,9 +2,11 @@ import { config } from './config';
 import { buildApp } from './app';
 import { raceService } from './race/service';
 import { startBeacon } from './net/beacon';
+import { authWarnings } from './api/auth';
 
 async function main() {
   const app = await buildApp();
+  authWarnings().forEach(w => app.log.warn(w));
 
   // Void any race stuck in STARTED past RACE_TIMEOUT_MS (refunds bets).
   // Lives in the DB, so it also catches races orphaned by a restart.

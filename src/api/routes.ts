@@ -46,7 +46,7 @@ export async function registerRoutes(app: FastifyInstance) {
   app.addHook('onRequest', async (_req, reply) => {
     reply.header('Access-Control-Allow-Origin', '*');
     reply.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-    reply.header('Access-Control-Allow-Headers', 'Content-Type');
+    reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Password, X-Device-Key');
   });
   app.options('*', async (_req, reply) => reply.code(204).send());
 
